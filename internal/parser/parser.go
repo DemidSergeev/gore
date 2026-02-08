@@ -28,27 +28,45 @@ func Parse(dir string) (m model.Model) {
 
 	fmt.Printf("Module name: %s\n", mainModuleName)
 
+	componentMap := make(map[string]*model.Component)
+
 	for _, pkg := range pkgs {
 		if isFromModule(pkg.PkgPath, mainModuleName) {
-			component := model.Component{
-				ID:          pkg.PkgPath,
+			pathInModule := getPathInModule(pkg.PkgPath, mainModuleName)
+			comp := &model.Component{
+				ID:          pathInModule,
 				Name:        pkg.Name,
 				Description: "",
 			}
-			m.Components = append(m.Components, component)
-			for impPath, impPkg := range pkg.Imports {
-				if isFromModule(impPath, mainModuleName) {
-					to := model.Component{
-						ID:          impPkg.ID,
-						Name:        impPkg.Name,
+			if comp.Description == "" {
+				comp.Description = "Go Package: " + comp.ID
+			}
+			componentMap[pkg.PkgPath] = comp
+			m.Components = append(m.Components, *comp)
+		}
+	}
+
+	relationCheck := make(map[string]bool)
+	for _, pkg := range pkgs {
+		fromComp, ok := componentMap[pkg.PkgPath]
+		if !ok {
+			continue
+		}
+
+		for impPath := range pkg.Imports {
+			if toComp, ok := componentMap[impPath]; ok {
+				relKey := fromComp.ID + "->" + toComp.ID
+				if !relationCheck[relKey] {
+					rel := &model.Relation{
+						From:        fromComp,
+						To:          toComp,
 						Description: "",
 					}
-					relation := model.Relation{
-						From:        &component,
-						To:          &to,
-						Description: "",
+					if rel.Description == "" {
+						rel.Description = "Uses"
 					}
-					m.Relations = append(m.Relations, relation)
+					m.Relations = append(m.Relations, *rel)
+					relationCheck[relKey] = true
 				}
 			}
 		}
@@ -68,4 +86,8 @@ func getMainModuleName(pkgs []*packages.Package) (string, error) {
 
 func isFromModule(pkgPath string, moduleName string) bool {
 	return strings.HasPrefix(pkgPath, moduleName)
+}
+
+func getPathInModule(pkgPath string, moduleName string) string {
+	return strings.TrimPrefix(pkgPath, moduleName+"/")
 }

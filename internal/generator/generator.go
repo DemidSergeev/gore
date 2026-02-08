@@ -53,9 +53,14 @@ func writeLine(sb *strings.Builder, depth int, content string) {
 }
 
 func generateComponent(c model.Component) string {
-	return fmt.Sprintf("%s = component %q %q \"Go\" \"Component\"", c.Name, c.Name, "Description")
+	return fmt.Sprintf("%s = component %q %q \"Go\" \"Component\"", sanitize(c.ID), c.Name, c.Description)
 }
 
 func generateRelation(r model.Relation) string {
-	return fmt.Sprintf("%s -> %s %q %q", r.From.Name, r.To.Name, "Description", "Technology")
+	return fmt.Sprintf("%s -> %s %q %q", sanitize(r.From.ID), sanitize(r.To.ID), r.Description, "Technology")
+}
+
+func sanitize(str string) string {
+	r := strings.NewReplacer("/", "_", ".", "_")
+	return r.Replace(str)
 }
