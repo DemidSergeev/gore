@@ -10,7 +10,7 @@ import (
 )
 
 // Parse project at `dir` into Model
-func Parse(dir string) model.Model {
+func Parse(dir string) (m model.Model) {
 	cfg := &packages.Config{
 		Mode: packages.NeedName | packages.NeedImports | packages.NeedDeps | packages.NeedFiles | packages.NeedModule,
 		Dir:  dir,
@@ -28,18 +28,33 @@ func Parse(dir string) model.Model {
 
 	fmt.Printf("Module name: %s\n", mainModuleName)
 
-	// for _, pkg := range pkgs {
-	// 	fmt.Printf("Package found: Name=%q\tPath=%q\n", pkg.Name, pkg.PkgPath)
-	// 	getComponentName(pkg.PkgPath, pkg.Name, mainModuleName)
-	// 	if strings.HasPrefix(pkg.PkgPath, mainModuleName) {
-	// 		fmt.Println("Type: internal")
-	// 	}
-	// 	for impPath := range pkg.Imports {
-	// 		fmt.Printf("  -> imports: %q\n", impPath)
-	// 	}
-	// }
+	for _, pkg := range pkgs {
+		if isFromModule(pkg.PkgPath, mainModuleName) {
+			component := model.Component{
+				ID:          pkg.PkgPath,
+				Name:        pkg.Name,
+				Description: "",
+			}
+			m.Components = append(m.Components, component)
+			for impPath, impPkg := range pkg.Imports {
+				if isFromModule(impPath, mainModuleName) {
+					to := model.Component{
+						ID:          impPkg.ID,
+						Name:        impPkg.Name,
+						Description: "",
+					}
+					relation := model.Relation{
+						From:        &component,
+						To:          &to,
+						Description: "",
+					}
+					m.Relations = append(m.Relations, relation)
+				}
+			}
+		}
+	}
 
-	return model.Model{}
+	return m
 }
 
 func getMainModuleName(pkgs []*packages.Package) (string, error) {
@@ -51,8 +66,6 @@ func getMainModuleName(pkgs []*packages.Package) (string, error) {
 	return "", fmt.Errorf("can't get main module name")
 }
 
-func getComponentName(pkgPath string, pkgName string, moduleName string) {
-	trimmedPkgPath := strings.TrimPrefix(pkgPath, moduleName+"/")
-
-	fmt.Printf("TrimmedPkgPath=%q\n", trimmedPkgPath)
+func isFromModule(pkgPath string, moduleName string) bool {
+	return strings.HasPrefix(pkgPath, moduleName)
 }

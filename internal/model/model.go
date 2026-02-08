@@ -15,6 +15,7 @@ type Component struct {
 
 // Relation описывает связь (импорт) между пакетами
 type Relation struct {
-	From string // ID исходного пакета
-	To   string // ID целевого пакета
+	From        *Component // Исходный пакет
+	To          *Component // Целевой пакет
+	Description string     // Описание отношения
 }
