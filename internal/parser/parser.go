@@ -28,7 +28,7 @@ func Parse(dir string) (m model.Model) {
 		log.Fatalf("Error: %v", err)
 	}
 
-	fmt.Printf("Module name: %s\n", mainModuleName)
+	log.Printf("Module name: %s\n", mainModuleName)
 
 	componentMap := make(map[string]*model.Component)
 

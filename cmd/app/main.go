@@ -19,7 +19,7 @@ func main() {
 		log.Fatalf("Error: path %q des not exist", *inputPath)
 	}
 
-	fmt.Printf("Analyzing files in: %q\n", *inputPath)
+	log.Printf("Analyzing files in: %q\n", *inputPath)
 	model := parser.Parse(*inputPath)
 
 	dslContent := generator.GenerateDSL(model)
@@ -29,5 +29,5 @@ func main() {
 		log.Fatalf("Error: write failed: %v", err)
 	}
 
-	fmt.Printf("DSL saved to %q\n", *outputPath)
+	log.Printf("DSL saved to: %q\n", *outputPath)
 }
