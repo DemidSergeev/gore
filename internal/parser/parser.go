@@ -12,8 +12,10 @@ import (
 // Parse project at `dir` into Model
 func Parse(dir string) (m model.Model) {
 	cfg := &packages.Config{
-		Mode: packages.NeedName | packages.NeedImports | packages.NeedDeps | packages.NeedFiles | packages.NeedModule,
-		Dir:  dir,
+		Mode: packages.NeedName | packages.NeedImports |
+			packages.NeedDeps | packages.NeedFiles |
+			packages.NeedModule | packages.NeedSyntax,
+		Dir: dir,
 	}
 
 	pkgs, err := packages.Load(cfg, "./...")
@@ -33,10 +35,21 @@ func Parse(dir string) (m model.Model) {
 	for _, pkg := range pkgs {
 		if isFromModule(pkg.PkgPath, mainModuleName) {
 			pathInModule := getPathInModule(pkg.PkgPath, mainModuleName)
+
+			var docText string
+			for _, file := range pkg.Syntax {
+				if file.Doc != nil {
+					docText = strings.TrimSpace(file.Doc.Text())
+					if docText != "" {
+						break
+					}
+				}
+			}
+
 			comp := &model.Component{
 				ID:          pathInModule,
 				Name:        pkg.Name,
-				Description: "",
+				Description: docText,
 			}
 			if comp.Description == "" {
 				comp.Description = "Go Package: " + comp.ID
