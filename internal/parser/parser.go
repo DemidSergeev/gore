@@ -152,6 +152,7 @@ func extractPackageDoc(pkg *packages.Package) string {
 	for _, file := range pkg.Syntax {
 		if file.Doc != nil {
 			text := strings.TrimSpace(file.Doc.Text())
+			text = strings.ReplaceAll(text, "\n", " ")
 			if text != "" {
 				return text
 			}
