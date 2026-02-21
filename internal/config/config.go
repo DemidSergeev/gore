@@ -10,6 +10,12 @@ type Config struct {
 type ParserConfig struct {
 	// IgnoredComponentNames specifies package names that should be excluded from the model.
 	IgnoredComponentNames []string
+
+	// AggregationDepth determines the maximum level of package nesting to be treated as unique components.
+	// Packages located deeper than this depth are collapsed into their ancestor at the specified level.
+	// For example, with Depth=2: "internal/billing/invoice/repository" becomes "internal/billing".
+	// A value of 0 disables aggregation, treating every package as a separate component.
+	AggregationDepth int
 }
 
 // GeneratorConfig holds settings specific to the C4-model generation.
@@ -24,7 +30,8 @@ func DefaultConfig() *Config {
 			SystemName: "Software System",
 		},
 		Parser: ParserConfig{
-			IgnoredComponentNames: []string{"test", "errors"},
+			IgnoredComponentNames: []string{"test", "errors", "log"},
+			AggregationDepth:      2,
 		},
 	}
 }

@@ -21,11 +21,11 @@ func Parse(dir string, cfg config.ParserConfig) model.Model {
 	}
 	log.Printf("Module name: %s\n", mainModule)
 
-	compMap, components := buildComponents(pkgs, mainModule, cfg)
-	relations := buildRelations(pkgs, compMap)
+	fullComponentMap, aggregatedComponents := buildComponents(pkgs, mainModule, cfg)
+	relations := buildRelations(pkgs, fullComponentMap)
 
 	return model.Model{
-		Components: components,
+		Components: aggregatedComponents,
 		Relations:  relations,
 	}
 }
@@ -46,41 +46,100 @@ func loadPackages(dir string) []*packages.Package {
 	return pkgs
 }
 
+type pkgDetails struct {
+	relPath string
+	doc     string
+}
+
 // buildComponents identifies internal module packages and converts them into model components.
 func buildComponents(pkgs []*packages.Package, mainModule string, cfg config.ParserConfig) (map[string]*model.Component, []model.Component) {
-	compMap := make(map[string]*model.Component)
-	var components []model.Component
+	fullComponentMap := make(map[string]*model.Component)
+	aggregatedComponentMap := make(map[string]*model.Component)
 
-	filteredPkgs := filter(pkgs, cfg)
+	aggregatedComponentContent := make(map[string][]pkgDetails)
+
+	filteredPkgs := filter(pkgs, cfg.IgnoredComponentNames)
 	for _, pkg := range filteredPkgs {
 		if !isFromModule(pkg.PkgPath, mainModule) {
 			continue
 		}
 
-		pathInModule := getPathInModule(pkg.PkgPath, mainModule)
-		doc := extractPackageDoc(pkg)
+		aggregatedPath := getAggregatedPath(pkg.PkgPath, mainModule, cfg.AggregationDepth)
+		relPath := getPathInModule(pkg.PkgPath, mainModule)
 
-		comp := &model.Component{
-			ID:          pathInModule,
-			Name:        pkg.Name,
-			Description: doc,
+		comp, exists := aggregatedComponentMap[aggregatedPath]
+		if !exists {
+			comp = &model.Component{
+				ID:   aggregatedPath,
+				Name: deriveName(aggregatedPath),
+			}
+			aggregatedComponentMap[aggregatedPath] = comp
 		}
 
-		if comp.Description == "" {
-			comp.Description = "Go Package: " + comp.ID
-		}
+		aggregatedComponentContent[aggregatedPath] = append(aggregatedComponentContent[aggregatedPath], pkgDetails{
+			relPath: relPath,
+			doc:     extractPackageDoc(pkg),
+		})
 
-		compMap[pkg.PkgPath] = comp
-		components = append(components, *comp)
+		fullComponentMap[pkg.PkgPath] = comp
 	}
 
-	return compMap, components
+	fillDescriptions(aggregatedComponentContent, aggregatedComponentMap)
+
+	var components []model.Component
+	for _, c := range aggregatedComponentMap {
+		components = append(components, *c)
+	}
+	slices.SortFunc(components, func(a model.Component, b model.Component) int { return strings.Compare(a.ID, b.ID) })
+
+	return fullComponentMap, components
 }
 
-func filter(pkgs []*packages.Package, cfg config.ParserConfig) []*packages.Package {
+func fillDescriptions(aggrCompContent map[string][]pkgDetails, aggrCompMap map[string]*model.Component) {
+	for aggregatedPath, details := range aggrCompContent {
+		comp := aggrCompMap[aggregatedPath]
+		isAggregated := len(details) > 1
+
+		if !isAggregated {
+			if details[0].doc != "" {
+				comp.Description = details[0].doc
+			} else {
+				comp.Description = "Go Package: " + aggregatedPath
+			}
+			continue
+		}
+
+		comp.Description = "Aggregated Packages under: " + aggregatedPath
+		if hasAnyDoc(details) {
+			comp.Description = makeAggregatedDescription(comp.Description, details)
+		}
+	}
+}
+
+func hasAnyDoc(details []pkgDetails) bool {
+	for _, d := range details {
+		if d.doc != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func makeAggregatedDescription(componentDescription string, details []pkgDetails) string {
+	var sb strings.Builder
+	sb.WriteString(componentDescription)
+	for _, d := range details {
+		if d.doc != "" {
+			sb.WriteString(fmt.Sprintf("\n- %s: %s", deriveName(d.relPath), d.doc))
+		}
+	}
+	return sb.String()
+}
+
+func filter(pkgs []*packages.Package, ignoredComponentNames []string) []*packages.Package {
 	var filteredPkgs []*packages.Package
 	for _, pkg := range pkgs {
-		if !slices.Contains(cfg.IgnoredComponentNames, pkg.Name) {
+		if !slices.Contains(ignoredComponentNames, pkg.Name) {
 			filteredPkgs = append(filteredPkgs, pkg)
 		}
 	}
@@ -118,6 +177,10 @@ func buildRelations(pkgs []*packages.Package, compMap map[string]*model.Componen
 				continue
 			}
 
+			if fromComp.ID == toComp.ID {
+				continue
+			}
+
 			relKey := fromComp.ID + "->" + toComp.ID
 			if !relationCheck[relKey] {
 				relations = append(relations, model.Relation{
@@ -130,6 +193,16 @@ func buildRelations(pkgs []*packages.Package, compMap map[string]*model.Componen
 		}
 	}
 
+	slices.SortStableFunc(
+		relations,
+		func(a model.Relation, b model.Relation) int {
+			res := strings.Compare(a.From.ID, b.From.ID)
+			if res == 0 {
+				return strings.Compare(a.To.ID, b.To.ID)
+			}
+			return res
+		},
+	)
 	return relations
 }
 
@@ -148,10 +221,34 @@ func isFromModule(pkgPath string, moduleName string) bool {
 	return strings.HasPrefix(pkgPath, moduleName)
 }
 
-// getPathInModule returns a relative path of the package within the module, using 'root' for the base directory.
-func getPathInModule(pkgPath string, moduleName string) string {
+// getAggregatedPath returns aggregated relative path of the package within the module, using 'root' for the base directory.
+func getAggregatedPath(pkgPath string, moduleName string, aggregationDepth int) string {
+	relPath := strings.TrimPrefix(pkgPath, moduleName+"/")
 	if pkgPath == moduleName {
 		return "root"
 	}
-	return strings.TrimPrefix(pkgPath, moduleName+"/")
+
+	if aggregationDepth == 0 {
+		return relPath
+	}
+
+	parts := strings.Split(relPath, "/")
+	if len(parts) > aggregationDepth {
+		return strings.Join(parts[:aggregationDepth], "/")
+	}
+	return relPath
+}
+
+// getPathInModule returns relative path of the package within the module, using 'root' for the base directory.
+func getPathInModule(pkgPath string, moduleName string) string {
+	return getAggregatedPath(pkgPath, moduleName, 0)
+}
+
+// deriveName takes the last part of the path to use as a display name.
+func deriveName(path string) string {
+	if path == "root" {
+		return "root"
+	}
+	parts := strings.Split(path, "/")
+	return parts[len(parts)-1]
 }

@@ -19,6 +19,7 @@ func main() {
 	outputPath := flag.String("out", "/home/demid/structurizr/2-generated/workspace.dsl", "Path for resulting Structurizr DSL file")
 	systemName := flag.String("system-name", cfg.Generator.SystemName, "Software system name")
 	ignoredComponentNames := flag.String("ignore", strings.Join(cfg.Parser.IgnoredComponentNames, ","), "Comma-separated list of package names to ignore")
+	aggregationDepth := flag.Int("aggregation-depth", cfg.Parser.AggregationDepth, "Maximum level of package nesting to be treated as unique components. 0 - disable aggregation.")
 
 	flag.Parse()
 
@@ -27,6 +28,7 @@ func main() {
 	if *ignoredComponentNames != "" {
 		cfg.Parser.IgnoredComponentNames = strings.Split(*ignoredComponentNames, ",")
 	}
+	cfg.Parser.AggregationDepth = *aggregationDepth
 
 	// Validate input
 	if _, err := os.Stat(*inputPath); os.IsNotExist(err) {
