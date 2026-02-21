@@ -4,6 +4,7 @@ import (
 	"flag"
 	"log"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/DemidSergeev/gore/internal/config"
@@ -41,7 +42,13 @@ func main() {
 
 	dslContent := generator.GenerateDSL(model, cfg.Generator)
 
-	err := os.WriteFile(*outputPath, []byte(dslContent), 0644)
+	outputDir := filepath.Dir(*outputPath)
+	err := os.MkdirAll(outputDir, 0755)
+	if err != nil {
+		log.Fatalf("Error: failed to create directory %q: %v", outputDir, err)
+	}
+
+	err = os.WriteFile(*outputPath, []byte(dslContent), 0644)
 	if err != nil {
 		log.Fatalf("Error: write failed: %v", err)
 	}
