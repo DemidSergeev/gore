@@ -4,25 +4,40 @@ import (
 	"flag"
 	"log"
 	"os"
+	"strings"
 
+	"github.com/DemidSergeev/gore/internal/config"
 	"github.com/DemidSergeev/gore/internal/generator"
 	"github.com/DemidSergeev/gore/internal/parser"
 )
 
 func main() {
+	cfg := config.DefaultConfig()
+
+	// Define flags
 	inputPath := flag.String("path", "./examples/go-rest-api", "Path to directory containing Go source files")
 	outputPath := flag.String("out", "/home/demid/structurizr/2-generated/workspace.dsl", "Path for resulting Structurizr DSL file")
-	systemName := flag.String("system-name", "Albums API", "Software system name")
+	systemName := flag.String("system-name", cfg.Generator.SystemName, "Software system name")
+	ignoredComponentNames := flag.String("ignore", strings.Join(cfg.Parser.IgnoredComponentNames, ","), "Comma-separated list of package names to ignore")
+
 	flag.Parse()
 
+	// Map flags back to config object
+	cfg.Generator.SystemName = *systemName
+	if *ignoredComponentNames != "" {
+		cfg.Parser.IgnoredComponentNames = strings.Split(*ignoredComponentNames, ",")
+	}
+
+	// Validate input
 	if _, err := os.Stat(*inputPath); os.IsNotExist(err) {
 		log.Fatalf("Error: path %q des not exist", *inputPath)
 	}
 
 	log.Printf("Analyzing files in: %q\n", *inputPath)
-	model := parser.Parse(*inputPath)
 
-	dslContent := generator.GenerateDSL(model, *systemName)
+	model := parser.Parse(*inputPath, cfg.Parser)
+
+	dslContent := generator.GenerateDSL(model, cfg.Generator)
 
 	err := os.WriteFile(*outputPath, []byte(dslContent), 0644)
 	if err != nil {
