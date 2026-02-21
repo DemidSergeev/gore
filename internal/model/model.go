@@ -8,9 +8,10 @@ type Model struct {
 
 // Component описывает найденный Go-пакет
 type Component struct {
-	ID          string // Уникальный ID (путь к пакету)
-	Name        string // Имя пакета
-	Description string // Комментарий к пакету
+	ID          string            // Уникальный ID (путь к пакету)
+	Name        string            // Имя пакета
+	Description string            // Краткий комментарий к пакету
+	Properties  map[string]string // Детализированная информация
 }
 
 // Relation описывает связь (импорт) между пакетами

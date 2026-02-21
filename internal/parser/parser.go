@@ -109,9 +109,10 @@ func fillDescriptions(aggrCompContent map[string][]pkgDetails, aggrCompMap map[s
 			continue
 		}
 
-		comp.Description = "Aggregated Packages under: " + aggregatedPath
+		comp.Description = fmt.Sprintf("Aggregated Component %q (%d packages)", comp.ID, len(details))
+
 		if hasAnyDoc(details) {
-			comp.Description = makeAggregatedDescription(comp.Description, details)
+			comp.Properties = aggregatedComponentProperties(details)
 		}
 	}
 }
@@ -125,15 +126,18 @@ func hasAnyDoc(details []pkgDetails) bool {
 	return false
 }
 
-func makeAggregatedDescription(componentDescription string, details []pkgDetails) string {
-	var sb strings.Builder
-	sb.WriteString(componentDescription)
+func aggregatedComponentProperties(details []pkgDetails) map[string]string {
+	properties := make(map[string]string)
+
 	for _, d := range details {
-		if d.doc != "" {
-			sb.WriteString(fmt.Sprintf("\n- %s: %s", deriveName(d.relPath), d.doc))
+		key := fmt.Sprintf("Package: %s", deriveName(d.relPath))
+		val := d.doc
+		if val == "" {
+			val = "No description"
 		}
+		properties[key] = val
 	}
-	return sb.String()
+	return properties
 }
 
 func filter(pkgs []*packages.Package, ignoredComponentNames []string) []*packages.Package {
