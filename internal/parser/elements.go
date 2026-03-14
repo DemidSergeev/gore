@@ -36,13 +36,13 @@ func buildElements(pkgs []*packages.Package, mainModule string, cfg config.Parse
 	filteredPkgs := filter(pkgs, cfg.IgnoredComponentNames)
 	for _, pkg := range filteredPkgs {
 		if isFromModule(pkg.PkgPath, mainModule) {
-			buildInternalElement(pkg, mainModule, cfg, aggregatedComponentMap, aggregatedComponentContent, res)
+			buildInternalElement(pkg, mainModule, cfg, aggregatedComponentMap, aggregatedComponentContent, &res)
 		}
 
 		// Build external elements based on imports
 		for impPath := range pkg.Imports {
 			if meta, ok := findDependency(impPath); ok {
-				buildExternalElement(processedExternalElements, impPath, res, meta)
+				buildExternalElement(processedExternalElements, impPath, &res, meta)
 			}
 		}
 	}
@@ -52,19 +52,21 @@ func buildElements(pkgs []*packages.Package, mainModule string, cfg config.Parse
 	for _, c := range aggregatedComponentMap {
 		res.components = append(res.components, *c)
 	}
+	slices.SortFunc(res.systems, func(a model.SoftwareSystem, b model.SoftwareSystem) int { return strings.Compare(a.ID, b.ID) })
+	slices.SortFunc(res.containers, func(a model.Container, b model.Container) int { return strings.Compare(a.ID, b.ID) })
 	slices.SortFunc(res.components, func(a model.Component, b model.Component) int { return strings.Compare(a.ID, b.ID) })
 
 	return res
 }
 
-func buildInternalElement(pkg *packages.Package, mainModule string, cfg config.ParserConfig, aggregatedComponentMap map[string]*model.Component, aggregatedComponentContent map[string][]pkgDetails, res parseResult) {
-	aggrPath := getAggregatedPath(pkg.PkgPath, mainModule, cfg.AggregationDepth)
+func buildInternalElement(pkg *packages.Package, mainModule string, cfg config.ParserConfig, aggregatedComponentMap map[string]*model.Component, aggregatedComponentContent map[string][]pkgDetails, res *parseResult) {
+	aggrPath := model.Sanitize(getAggregatedPath(pkg.PkgPath, mainModule, cfg.AggregationDepth))
 	relPath := getPathInModule(pkg.PkgPath, mainModule)
 
 	comp, exists := aggregatedComponentMap[aggrPath]
 	if !exists {
 		comp = &model.Component{
-			Element:    model.Element{ID: model.Sanitize(aggrPath), Name: deriveName(aggrPath)},
+			Element:    model.Element{ID: aggrPath, Name: deriveName(aggrPath)},
 			Properties: make(map[string]string),
 		}
 		aggregatedComponentMap[aggrPath] = comp
@@ -78,7 +80,7 @@ func buildInternalElement(pkg *packages.Package, mainModule string, cfg config.P
 	res.fullElementMap[pkg.PkgPath] = aggrPath
 }
 
-func buildExternalElement(processedExternalElements map[string]string, impPath string, res parseResult, meta DependencyMetadata) {
+func buildExternalElement(processedExternalElements map[string]string, impPath string, res *parseResult, meta DependencyMetadata) {
 	if extElemID, processed := processedExternalElements[impPath]; processed {
 		res.fullElementMap[impPath] = extElemID
 		return
