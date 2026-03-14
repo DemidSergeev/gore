@@ -1,22 +1,37 @@
 package model
 
-// Model - общая модель
+// Element — общий интерфейс для всех сущностей (система, контейнер, компонент)
+type Element struct {
+	ID          string
+	Name        string
+	Description string
+	Technology  string
+}
+
 type Model struct {
+	Systems   []SoftwareSystem
+	Relations []Relation
+}
+
+type SoftwareSystem struct {
+	Element
+	Containers []Container
+}
+
+type Container struct {
+	Element
 	Components []Component
-	Relations  []Relation
+	IsExternal bool
 }
 
-// Component описывает найденный Go-пакет
 type Component struct {
-	ID          string            // Уникальный ID (путь к пакету)
-	Name        string            // Имя пакета
-	Description string            // Краткий комментарий к пакету
-	Properties  map[string]string // Детализированная информация
+	Element
+	Properties map[string]string
 }
 
-// Relation описывает связь (импорт) между пакетами
 type Relation struct {
-	From        *Component // Исходный пакет
-	To          *Component // Целевой пакет
-	Description string     // Описание отношения
+	FromID      string
+	ToID        string
+	Description string
+	Technology  string
 }
