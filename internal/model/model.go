@@ -1,5 +1,7 @@
 package model
 
+import "strings"
+
 // Element — общий интерфейс для всех сущностей (система, контейнер, компонент)
 type Element struct {
 	ID          string
@@ -34,4 +36,9 @@ type Relation struct {
 	ToID        string
 	Description string
 	Technology  string
+}
+
+func Sanitize(str string) string {
+	r := strings.NewReplacer("/", "_", ".", "_", " ", "_")
+	return r.Replace(str)
 }

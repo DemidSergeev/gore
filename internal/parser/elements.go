@@ -64,7 +64,7 @@ func buildInternalElement(pkg *packages.Package, mainModule string, cfg config.P
 	comp, exists := aggregatedComponentMap[aggrPath]
 	if !exists {
 		comp = &model.Component{
-			Element:    model.Element{ID: aggrPath, Name: deriveName(aggrPath)},
+			Element:    model.Element{ID: model.Sanitize(aggrPath), Name: deriveName(aggrPath)},
 			Properties: make(map[string]string),
 		}
 		aggregatedComponentMap[aggrPath] = comp
@@ -84,7 +84,7 @@ func buildExternalElement(processedExternalElements map[string]string, impPath s
 		return
 	}
 
-	extElemID := strings.ReplaceAll(strings.ToLower(meta.Name), " ", "_")
+	extElemID := model.Sanitize(meta.Name)
 	res.fullElementMap[impPath] = extElemID
 	processedExternalElements[impPath] = extElemID
 

@@ -57,13 +57,13 @@ func writeLine(sb *strings.Builder, depth int, content string) {
 func generateComponent(sb *strings.Builder, depth int, c model.Component) {
 	// 1. If no properties, use the clean one-liner
 	if len(c.Properties) == 0 {
-		line := fmt.Sprintf("%s = component %q %q \"Go\" \"Component\"", sanitize(c.ID), c.Name, c.Description)
+		line := fmt.Sprintf("%s = component %q %q \"Go\" \"Component\"", c.ID, c.Name, c.Description)
 		writeLine(sb, depth, line)
 		return
 	}
 
 	// 2. If properties exist, generate a block
-	header := fmt.Sprintf("%s = component %q %q \"Go\" \"Component\" {", sanitize(c.ID), c.Name, c.Description)
+	header := fmt.Sprintf("%s = component %q %q \"Go\" \"Component\" {", c.ID, c.Name, c.Description)
 	writeLine(sb, depth, header)
 
 	writeLine(sb, depth+1, "properties {")
@@ -85,10 +85,5 @@ func generateComponent(sb *strings.Builder, depth int, c model.Component) {
 }
 
 func generateRelation(r model.Relation) string {
-	return fmt.Sprintf("%s -> %s %q %q", sanitize(r.From.ID), sanitize(r.To.ID), r.Description, "Code")
-}
-
-func sanitize(str string) string {
-	r := strings.NewReplacer("/", "_", ".", "_", " ", "_")
-	return r.Replace(str)
+	return fmt.Sprintf("%s -> %s %q %q", r.FromID, r.ToID, r.Description, "Code")
 }
