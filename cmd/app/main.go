@@ -38,7 +38,7 @@ func main() {
 
 	log.Printf("Analyzing files in: %q\n", *inputPath)
 
-	model := parser.Parse(*inputPath, cfg.Parser)
+	model := parser.Parse(*inputPath, *cfg)
 
 	dslContent := generator.GenerateDSL(model, cfg.Generator)
 

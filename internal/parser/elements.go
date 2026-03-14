@@ -10,53 +10,102 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
+type parseResult struct {
+	components     []model.Component
+	containers     []model.Container
+	systems        []model.SoftwareSystem
+	fullElementMap map[string]string // PkgPath -> Element ID (for relations)
+}
+
 type pkgDetails struct {
 	relPath string
 	doc     string
 }
 
-// buildComponents identifies internal module packages and converts them into model components.
-func buildComponents(pkgs []*packages.Package, mainModule string, cfg config.ParserConfig) (map[string]*model.Component, []model.Component) {
-	fullComponentMap := make(map[string]*model.Component)
-	aggregatedComponentMap := make(map[string]*model.Component)
+// buildElements identifies internal and external packages and converts them into model elements.
+func buildElements(pkgs []*packages.Package, mainModule string, cfg config.ParserConfig) parseResult {
+	res := parseResult{
+		fullElementMap: make(map[string]string),
+	}
 
+	aggregatedComponentMap := make(map[string]*model.Component)
 	aggregatedComponentContent := make(map[string][]pkgDetails)
+
+	processedExternalElements := make(map[string]string) // prevent external element duplicates
 
 	filteredPkgs := filter(pkgs, cfg.IgnoredComponentNames)
 	for _, pkg := range filteredPkgs {
-		if !isFromModule(pkg.PkgPath, mainModule) {
-			continue
+		if isFromModule(pkg.PkgPath, mainModule) {
+			buildInternalElement(pkg, mainModule, cfg, aggregatedComponentMap, aggregatedComponentContent, res)
 		}
 
-		aggregatedPath := getAggregatedPath(pkg.PkgPath, mainModule, cfg.AggregationDepth)
-		relPath := getPathInModule(pkg.PkgPath, mainModule)
-
-		comp, exists := aggregatedComponentMap[aggregatedPath]
-		if !exists {
-			comp = &model.Component{
-				ID:   aggregatedPath,
-				Name: deriveName(aggregatedPath),
+		// Build external elements based on imports
+		for impPath := range pkg.Imports {
+			if meta, ok := findDependency(impPath); ok {
+				buildExternalElement(processedExternalElements, impPath, res, meta)
 			}
-			aggregatedComponentMap[aggregatedPath] = comp
 		}
-
-		aggregatedComponentContent[aggregatedPath] = append(aggregatedComponentContent[aggregatedPath], pkgDetails{
-			relPath: relPath,
-			doc:     extractPackageDoc(pkg),
-		})
-
-		fullComponentMap[pkg.PkgPath] = comp
 	}
 
 	fillDescriptions(aggregatedComponentContent, aggregatedComponentMap)
 
-	var components []model.Component
 	for _, c := range aggregatedComponentMap {
-		components = append(components, *c)
+		res.components = append(res.components, *c)
 	}
-	slices.SortFunc(components, func(a model.Component, b model.Component) int { return strings.Compare(a.ID, b.ID) })
+	slices.SortFunc(res.components, func(a model.Component, b model.Component) int { return strings.Compare(a.ID, b.ID) })
 
-	return fullComponentMap, components
+	return res
+}
+
+func buildInternalElement(pkg *packages.Package, mainModule string, cfg config.ParserConfig, aggregatedComponentMap map[string]*model.Component, aggregatedComponentContent map[string][]pkgDetails, res parseResult) {
+	aggrPath := getAggregatedPath(pkg.PkgPath, mainModule, cfg.AggregationDepth)
+	relPath := getPathInModule(pkg.PkgPath, mainModule)
+
+	comp, exists := aggregatedComponentMap[aggrPath]
+	if !exists {
+		comp = &model.Component{
+			Element:    model.Element{ID: aggrPath, Name: deriveName(aggrPath)},
+			Properties: make(map[string]string),
+		}
+		aggregatedComponentMap[aggrPath] = comp
+	}
+
+	aggregatedComponentContent[aggrPath] = append(aggregatedComponentContent[aggrPath], pkgDetails{
+		relPath: relPath,
+		doc:     extractPackageDoc(pkg),
+	})
+
+	res.fullElementMap[pkg.PkgPath] = aggrPath
+}
+
+func buildExternalElement(processedExternalElements map[string]string, impPath string, res parseResult, meta DependencyMetadata) {
+	if extElemID, processed := processedExternalElements[impPath]; processed {
+		res.fullElementMap[impPath] = extElemID
+		return
+	}
+
+	extElemID := strings.ReplaceAll(strings.ToLower(meta.Name), " ", "_")
+	res.fullElementMap[impPath] = extElemID
+	processedExternalElements[impPath] = extElemID
+
+	element := model.Element{
+		ID:          extElemID,
+		Name:        meta.Name,
+		Technology:  meta.Technology,
+		Description: string(meta.Category),
+	}
+
+	switch meta.Level {
+	case LevelContainer:
+		res.containers = append(res.containers, model.Container{
+			Element:    element,
+			IsExternal: true,
+		})
+	case LevelSoftwareSystem:
+		res.systems = append(res.systems, model.SoftwareSystem{
+			Element: element,
+		})
+	}
 }
 
 func fillDescriptions(aggrCompContent map[string][]pkgDetails, aggrCompMap map[string]*model.Component) {
@@ -174,4 +223,30 @@ func deriveName(path string) string {
 	}
 	parts := strings.Split(path, "/")
 	return parts[len(parts)-1]
+}
+
+// creates target software system
+func makeMainSoftwareSystem(cfg config.Config) model.SoftwareSystem {
+	mainSystem := model.SoftwareSystem{
+		Element: model.Element{
+			ID:          "main_system",
+			Name:        cfg.Generator.SystemName,
+			Description: "Target Software System",
+		},
+	}
+	return mainSystem
+}
+
+// creates target app container
+func makeAppContainer(result parseResult) model.Container {
+	appContainer := model.Container{
+		Element: model.Element{
+			ID:          "api_app",
+			Name:        "Go Application",
+			Technology:  "Go",
+			Description: "Main application containing business logic",
+		},
+		Components: result.components,
+	}
+	return appContainer
 }

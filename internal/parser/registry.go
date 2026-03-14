@@ -47,7 +47,7 @@ var Registry = map[string]DependencyMetadata{
 	"github.com/aws/aws-sdk-go-v2": {"AWS", "AWS SDK", LevelSoftwareSystem, CatCloudProvider},
 }
 
-func FindDependency(pkgPath string) (DependencyMetadata, bool) {
+func findDependency(pkgPath string) (DependencyMetadata, bool) {
 	meta, ok := Registry[pkgPath]
 	return meta, ok
 }

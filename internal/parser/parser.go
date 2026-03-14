@@ -9,7 +9,7 @@ import (
 )
 
 // Parse analyzes the Go project at the specified directory and constructs a C4 model representation.
-func Parse(dir string, cfg config.ParserConfig) model.Model {
+func Parse(dir string, cfg config.Config) model.Model {
 	pkgs := loadPackages(dir)
 
 	mainModule, err := getMainModuleName(pkgs)
@@ -18,12 +18,22 @@ func Parse(dir string, cfg config.ParserConfig) model.Model {
 	}
 	log.Printf("Module name: %s\n", mainModule)
 
-	fullComponentMap, aggregatedComponents := buildComponents(pkgs, mainModule, cfg)
-	relations := buildRelations(pkgs, fullComponentMap)
+	elements := buildElements(pkgs, mainModule, cfg.Parser)
+	relations := buildRelations(pkgs, elements.fullElementMap)
+
+	mainSystem := makeMainSoftwareSystem(cfg)
+
+	appContainer := makeAppContainer(elements)
+
+	mainSystem.Containers = append(mainSystem.Containers, appContainer)
+	mainSystem.Containers = append(mainSystem.Containers, elements.containers...)
+
+	systems := []model.SoftwareSystem{mainSystem}
+	systems = append(systems, elements.systems...)
 
 	return model.Model{
-		Components: aggregatedComponents,
-		Relations:  relations,
+		Systems:   systems,
+		Relations: relations,
 	}
 }
 

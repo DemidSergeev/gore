@@ -8,48 +8,47 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// buildRelations establishes dependencies between components based on internal package imports.
-func buildRelations(pkgs []*packages.Package, compMap map[string]*model.Component) []model.Relation {
+// buildRelations establishes dependencies between elements based on element map.
+// The element map contains mappings for both internal components and detected external elements.
+func buildRelations(pkgs []*packages.Package, elementMap map[string]string) []model.Relation {
 	var relations []model.Relation
 	relationCheck := make(map[string]bool)
 
 	for _, pkg := range pkgs {
-		fromComp, ok := compMap[pkg.PkgPath]
+		fromID, ok := elementMap[pkg.PkgPath]
 		if !ok {
 			continue
 		}
 
 		for impPath := range pkg.Imports {
-			toComp, ok := compMap[impPath]
+			toID, ok := elementMap[impPath]
 			if !ok {
 				continue
 			}
 
-			if fromComp.ID == toComp.ID {
+			if fromID == toID {
 				continue
 			}
 
-			relKey := fromComp.ID + "->" + toComp.ID
+			relKey := fromID + "->" + toID
 			if !relationCheck[relKey] {
 				relations = append(relations, model.Relation{
-					From:        fromComp,
-					To:          toComp,
+					FromID:      fromID,
+					ToID:        toID,
 					Description: "Uses",
+					Technology:  "Code",
 				})
 				relationCheck[relKey] = true
 			}
 		}
 	}
 
-	slices.SortStableFunc(
-		relations,
-		func(a model.Relation, b model.Relation) int {
-			res := strings.Compare(a.From.ID, b.From.ID)
-			if res == 0 {
-				return strings.Compare(a.To.ID, b.To.ID)
-			}
+	slices.SortStableFunc(relations, func(a, b model.Relation) int {
+		if res := strings.Compare(a.FromID, b.FromID); res != 0 {
 			return res
-		},
-	)
+		}
+		return strings.Compare(a.ToID, b.ToID)
+	})
+
 	return relations
 }
