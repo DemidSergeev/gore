@@ -2,6 +2,7 @@ package parser
 
 import (
 	"fmt"
+	"go/ast"
 	"slices"
 	"strings"
 
@@ -33,16 +34,26 @@ func buildElements(pkgs []*packages.Package, mainModule string, cfg config.Parse
 
 	processedExternalElements := make(map[string]string) // prevent external element duplicates
 
-	filteredPkgs := filter(pkgs, cfg.IgnoredComponentNames)
+	filteredPkgs := filterPkgs(pkgs, cfg.IgnoredPkgNames)
 	for _, pkg := range filteredPkgs {
+		// NOTE: temporary solution. Will move to filterPkgs later
+		if strings.HasSuffix(pkg.Name, "_test") {
+			continue
+		}
+
 		if isFromModule(pkg.PkgPath, mainModule) {
 			buildInternalElement(pkg, mainModule, cfg, aggregatedComponentMap, aggregatedComponentContent, &res)
 		}
 
 		// Build external elements based on imports
-		for impPath := range pkg.Imports {
-			if meta, ok := findDependency(impPath); ok {
-				buildExternalElement(processedExternalElements, impPath, &res, meta)
+		filteredFiles := filterFiles(pkg.Syntax, cfg.IgnoredFileNames)
+		for _, file := range filteredFiles {
+			for impPath := range pkg.Imports {
+				if meta, ok := findDependency(impPath); ok {
+					if isActiveDependency(file, impPath) {
+						buildExternalElement(processedExternalElements, impPath, &res, meta)
+					}
+				}
 			}
 		}
 	}
@@ -57,6 +68,60 @@ func buildElements(pkgs []*packages.Package, mainModule string, cfg config.Parse
 	slices.SortFunc(res.components, func(a model.Component, b model.Component) int { return strings.Compare(a.ID, b.ID) })
 
 	return res
+}
+
+// isActiveDependency проверяет, используется ли пакет "активно" (вызовы или создание структур)
+func isActiveDependency(f *ast.File, pkgPath string) bool {
+	// 1. Находим локальный алиас пакета в этом файле
+	alias := getPackageAlias(f, pkgPath)
+	if alias == "" {
+		return false
+	}
+
+	isActive := false
+
+	// 2. Инспектируем дерево на наличие вызовов или инициализаций
+	ast.Inspect(f, func(n ast.Node) bool {
+		switch x := n.(type) {
+		case *ast.CallExpr:
+			// Проверяем вызовы: alias.Method()
+			if sel, ok := x.Fun.(*ast.SelectorExpr); ok {
+				if ident, ok := sel.X.(*ast.Ident); ok && ident.Name == alias {
+					isActive = true
+					return false
+				}
+			}
+		case *ast.CompositeLit:
+			// Проверяем создание структур: alias.Struct{...}
+			if sel, ok := x.Type.(*ast.SelectorExpr); ok {
+				if ident, ok := sel.X.(*ast.Ident); ok && ident.Name == alias {
+					isActive = true
+					return false
+				}
+			}
+		}
+		return true
+	})
+
+	return isActive
+}
+
+func getPackageAlias(f *ast.File, pkgPath string) string {
+	alias := ""
+	for _, imp := range f.Imports {
+		path := strings.Trim(imp.Path.Value, "\"")
+		if path == pkgPath {
+			if imp.Name != nil {
+				alias = imp.Name.Name
+			} else {
+				// Стандартный алиас — последняя часть пути (net/http -> http)
+				parts := strings.Split(path, "/")
+				alias = parts[len(parts)-1]
+			}
+			break
+		}
+	}
+	return alias
 }
 
 func buildInternalElement(pkg *packages.Package, mainModule string, cfg config.ParserConfig, aggregatedComponentMap map[string]*model.Component, aggregatedComponentContent map[string][]pkgDetails, res *parseResult) {
@@ -153,17 +218,6 @@ func aggregatedComponentProperties(details []pkgDetails) map[string]string {
 		properties[key] = val
 	}
 	return properties
-}
-
-func filter(pkgs []*packages.Package, ignoredComponentNames []string) []*packages.Package {
-	var filteredPkgs []*packages.Package
-	for _, pkg := range pkgs {
-		if !slices.Contains(ignoredComponentNames, pkg.Name) {
-			filteredPkgs = append(filteredPkgs, pkg)
-		}
-	}
-
-	return filteredPkgs
 }
 
 // extractPackageDoc retrieves the package-level documentation comment from the source files.

@@ -27,6 +27,7 @@ type DependencyMetadata struct {
 var Registry = map[string]DependencyMetadata{
 	// Базы данных (обычно это Container на C2)
 	"database/sql":                {"Relational Database", "SQL", LevelContainer, CatDatabase},
+	"github.com/go-ozzo/ozzo-dbx": {"Relational Database", "SQL", LevelContainer, CatDatabase},
 	"github.com/lib/pq":           {"PostgreSQL", "Postgres Driver", LevelContainer, CatDatabase},
 	"github.com/jackc/pgx/v5":     {"PostgreSQL", "pgx Driver", LevelContainer, CatDatabase},
 	"gorm.io/gorm":                {"Database", "GORM", LevelContainer, CatDatabase},

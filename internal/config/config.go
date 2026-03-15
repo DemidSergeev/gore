@@ -8,8 +8,10 @@ type Config struct {
 
 // ParserConfig holds settings specific to the source code analysis.
 type ParserConfig struct {
-	// IgnoredComponentNames specifies package names that should be excluded from the model.
-	IgnoredComponentNames []string
+	// IgnoredPkgNames specifies package names that should be excluded from the model.
+	IgnoredPkgNames []string
+	// IgnoredFileNames specifies file names that should be excluded from the model.
+	IgnoredFileNames []string
 
 	// AggregationDepth determines the maximum level of package nesting to be treated as unique components.
 	// Packages located deeper than this depth are collapsed into their ancestor at the specified level.
@@ -30,8 +32,9 @@ func DefaultConfig() *Config {
 			SystemName: "Software System",
 		},
 		Parser: ParserConfig{
-			IgnoredComponentNames: []string{"test", "errors", "log"},
-			AggregationDepth:      2,
+			IgnoredPkgNames:  []string{"test", "errors", "log"},
+			IgnoredFileNames: []string{},
+			AggregationDepth: 2,
 		},
 	}
 }

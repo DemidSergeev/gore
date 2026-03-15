@@ -20,7 +20,9 @@ func buildRelations(pkgs []*packages.Package, elementMap map[string]string) []mo
 			continue
 		}
 
-		for impPath := range pkg.Imports {
+		activeImports := getActiveImports(pkg)
+
+		for impPath := range activeImports {
 			toID, ok := elementMap[impPath]
 			if !ok {
 				continue
