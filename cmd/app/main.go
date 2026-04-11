@@ -18,22 +18,22 @@ func main() {
 	// Define flags
 	inputPath := flag.String("path", "./examples/go-rest-api", "Path to directory containing Go source files")
 	outputPath := flag.String("out", "/home/demid/structurizr/2-generated/workspace.dsl", "Path for resulting Structurizr DSL file")
-	systemName := flag.String("system-name", cfg.Generator.SystemName, "Software system name")
-	ignoredPkgNames := flag.String("ignore-pkgs", strings.Join(cfg.Parser.IgnoredPkgNames, ","), "Comma-separated list of package names to ignore")
-	ignoredFileNames := flag.String("ignore-files", strings.Join(cfg.Parser.IgnoredFileNames, ","), "Comma-separated list of file names to ignore")
-	aggregationDepth := flag.Int("aggregation-depth", cfg.Parser.AggregationDepth, "Maximum level of package nesting to be treated as unique components. 0 - disable aggregation.")
+	systemName := flag.String("system-name", cfg.Parser.Builder.SystemName, "Software system name")
+	ignoredPkgNames := flag.String("ignore-pkgs", strings.Join(cfg.Parser.Discover.IgnoredPkgNames, ","), "Comma-separated list of package names to ignore")
+	ignoredFileNames := flag.String("ignore-files", strings.Join(cfg.Parser.Discover.IgnoredFileNames, ","), "Comma-separated list of file names to ignore")
+	aggregationDepth := flag.Int("aggregation-depth", cfg.Parser.Resolver.AggregationDepth, "Maximum level of package nesting to be treated as unique components. 0 - disable aggregation.")
 
 	flag.Parse()
 
 	// Map flags back to config object
-	cfg.Generator.SystemName = *systemName
+	cfg.Parser.Builder.SystemName = *systemName
 	if *ignoredPkgNames != "" {
-		cfg.Parser.IgnoredPkgNames = strings.Split(*ignoredPkgNames, ",")
+		cfg.Parser.Discover.IgnoredPkgNames = strings.Split(*ignoredPkgNames, ",")
 	}
 	if *ignoredFileNames != "" {
-		cfg.Parser.IgnoredFileNames = strings.Split(*ignoredFileNames, ",")
+		cfg.Parser.Discover.IgnoredFileNames = strings.Split(*ignoredFileNames, ",")
 	}
-	cfg.Parser.AggregationDepth = *aggregationDepth
+	cfg.Parser.Resolver.AggregationDepth = *aggregationDepth
 
 	// Validate input
 	if _, err := os.Stat(*inputPath); os.IsNotExist(err) {
@@ -42,7 +42,7 @@ func main() {
 
 	log.Printf("Analyzing files in: %q\n", *inputPath)
 
-	model := parser.Parse(*inputPath, *cfg)
+	model := parser.Parse(*inputPath, cfg.Parser)
 
 	dslContent := generator.GenerateDSL(model, cfg.Generator)
 
