@@ -66,17 +66,18 @@ func getElementsByLevel(elements map[string]ResolvedElement) ([]model.Component,
 			Description: el.Description,
 			Technology:  el.Technology,
 		}
-		if el.C4Level == LevelComponent {
+		switch el.C4Level {
+		case LevelComponent:
 			components = append(components, model.Component{
 				Element:    element,
 				Properties: el.Properties,
 			})
-		} else if el.C4Level == LevelContainer {
+		case LevelContainer:
 			containers = append(containers, model.Container{
 				Element:    element,
 				IsExternal: true,
 			})
-		} else if el.C4Level == LevelSoftwareSystem {
+		case LevelSoftwareSystem:
 			systems = append(systems, model.SoftwareSystem{
 				Element: element,
 			})
