@@ -1,12 +1,5 @@
 package parser
 
-type Level string
-
-const (
-	LevelSoftwareSystem Level = "Software System"
-	LevelContainer      Level = "Container"
-)
-
 type Category string
 
 const (
@@ -16,13 +9,6 @@ const (
 	CatExternalAPI   Category = "External API"
 	CatCloudProvider Category = "Cloud Provider"
 )
-
-type DependencyMetadata struct {
-	Name       string
-	Technology string
-	Level
-	Category
-}
 
 var Registry = map[string]DependencyMetadata{
 	// Базы данных (обычно это Container на C2)
