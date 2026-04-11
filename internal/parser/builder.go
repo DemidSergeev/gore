@@ -1,0 +1,146 @@
+package parser
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/DemidSergeev/gore/internal/config"
+	"github.com/DemidSergeev/gore/internal/model"
+)
+
+func buildModel(elements map[string]ResolvedElement, cfg config.BuilderConfig) model.Model {
+	mainSystem := makeMainSoftwareSystem(cfg)
+	appContainer := makeAppContainer(elements)
+
+	components, containers, systems := getElementsByLevel(elements)
+	appContainer.Components = components
+
+	mainSystem.Containers = append(mainSystem.Containers, appContainer)
+	for _, container := range containers {
+		if !container.IsExternal {
+			mainSystem.Containers = append(mainSystem.Containers, container)
+		}
+	}
+
+	systems = append(systems, mainSystem)
+
+	return model.Model{
+		Systems: systems,
+	}
+}
+
+// creates target software system
+func makeMainSoftwareSystem(cfg config.BuilderConfig) model.SoftwareSystem {
+	mainSystem := model.SoftwareSystem{
+		Element: model.Element{
+			ID:          "main_system",
+			Name:        cfg.SystemName,
+			Description: "Target Software System",
+		},
+	}
+	return mainSystem
+}
+
+// creates target app container
+func makeAppContainer(elements map[string]ResolvedElement) model.Container {
+	appContainer := model.Container{
+		Element: model.Element{
+			ID:          "api_app",
+			Name:        "Go Application",
+			Technology:  "Go",
+			Description: "Main application containing business logic",
+		},
+		IsExternal: false,
+	}
+	return appContainer
+}
+
+func getElementsByLevel(elements map[string]ResolvedElement) ([]model.Component, []model.Container, []model.SoftwareSystem) {
+	var components []model.Component
+	var containers []model.Container
+	var systems []model.SoftwareSystem
+	for _, el := range elements {
+		element := model.Element{
+			ID:          el.ID,
+			Name:        el.Name,
+			Description: el.Description,
+			Technology:  el.Technology,
+		}
+		if el.C4Level == LevelComponent {
+			components = append(components, model.Component{
+				Element:    element,
+				Properties: el.Properties,
+			})
+		} else if el.C4Level == LevelContainer {
+			containers = append(containers, model.Container{
+				Element:    element,
+				IsExternal: true,
+			})
+		} else if el.C4Level == LevelSoftwareSystem {
+			systems = append(systems, model.SoftwareSystem{
+				Element: element,
+			})
+		}
+	}
+	return components, containers, systems
+}
+
+// buildRelations constructs a list of unique C4 relations by mapping Go package imports
+// to resolved element IDs. It filters out self-loops caused by package aggregation.
+func buildRelations(analysisResults map[string]PkgAnalysis, pkgToID map[string]string) []model.Relation {
+	var relations []model.Relation
+
+	// relationCheck prevents duplicate arrows between the same C4 elements.
+	// This is common when multiple packages in an aggregated component
+	// depend on the same external system or another component.
+	relationCheck := make(map[string]bool)
+
+	// Iterate through all analyzed internal packages.
+	for pkgPath, analysis := range analysisResults {
+
+		// Map the source package path to its C4 Element ID.
+		fromID, ok := pkgToID[pkgPath]
+		if !ok {
+			continue
+		}
+
+		// Check only active imports identified during the AST analysis phase.
+		for _, impPath := range analysis.ActiveImports {
+
+			// Map the imported package path to its C4 Element ID.
+			toID, ok := pkgToID[impPath]
+			if !ok {
+				continue
+			}
+
+			// Aggregation Rule: If both packages are collapsed into the same
+			// C4 element, we do not draw a relationship arrow (internal dependency).
+			if fromID == toID {
+				continue
+			}
+
+			// Uniqueness Rule: Only one arrow between any two elements.
+			relKey := fromID + "->" + toID
+			if !relationCheck[relKey] {
+				relations = append(relations, model.Relation{
+					FromID:      fromID,
+					ToID:        toID,
+					Description: "Uses",
+					Technology:  "Code",
+				})
+				relationCheck[relKey] = true
+			}
+		}
+	}
+
+	// Sort relations by FromID, then ToID to ensure the generated Structurizr DSL
+	// is deterministic and stable for version control (Git).
+	slices.SortStableFunc(relations, func(a, b model.Relation) int {
+		if res := strings.Compare(a.FromID, b.FromID); res != 0 {
+			return res
+		}
+		return strings.Compare(a.ToID, b.ToID)
+	})
+
+	return relations
+}

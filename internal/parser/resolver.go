@@ -18,24 +18,34 @@ type ResolvedElement struct {
 	IsAggregated bool
 }
 
-func resolveElements(analysisResult map[string]PkgAnalysis, mainModuleName string, cfg config.ResolverConfig) map[string]ResolvedElement {
-	elements := make(map[string]ResolvedElement)
+type ResolveResult struct {
+	Elements map[string]ResolvedElement
+	PkgToID  map[string]string
+}
+
+func resolveElements(analysisResult map[string]PkgAnalysis, mainModuleName string, cfg config.ResolverConfig) ResolveResult {
+	res := ResolveResult{
+		Elements: make(map[string]ResolvedElement),
+		PkgToID:  make(map[string]string),
+	}
 
 	for pkgPath, analysis := range analysisResult {
 		if analysis.IsMain {
-			buildInternalElement(pkgPath, analysis, mainModuleName, elements, cfg)
+			aggrPath := buildInternalElement(pkgPath, analysis, mainModuleName, res.Elements, cfg)
+			res.PkgToID[pkgPath] = aggrPath
 		}
 		for _, impPath := range analysis.ActiveImports {
 			if meta, ok := findDependency(impPath); ok {
-				buildExternalElement(impPath, meta, elements)
+				id := buildExternalElement(impPath, meta, res.Elements)
+				res.PkgToID[impPath] = id
 			}
 
 		}
 	}
-	return elements
+	return res
 }
 
-func buildInternalElement(pkgPath string, analysis PkgAnalysis, mainModuleName string, elements map[string]ResolvedElement, cfg config.ResolverConfig) {
+func buildInternalElement(pkgPath string, analysis PkgAnalysis, mainModuleName string, elements map[string]ResolvedElement, cfg config.ResolverConfig) string {
 	aggrPath := getAggregatedPath(pkgPath, cfg.AggregationDepth)
 	relPath := strings.TrimPrefix(pkgPath, mainModuleName+"/")
 	isAggregated := relPath != aggrPath
@@ -49,15 +59,18 @@ func buildInternalElement(pkgPath string, analysis PkgAnalysis, mainModuleName s
 
 	updateProperties(relPath, analysis.Doc, &element)
 	elements[aggrPath] = element
+
+	return aggrPath
 }
 
-func buildExternalElement(impPath string, meta DependencyMetadata, elements map[string]ResolvedElement) {
+func buildExternalElement(impPath string, meta DependencyMetadata, elements map[string]ResolvedElement) string {
+	id := model.Sanitize(meta.Name)
 	if _, exists := elements[impPath]; exists {
-		return
+		return id
 	}
 
 	element := ResolvedElement{
-		ID:          model.Sanitize(meta.Name),
+		ID:          id,
 		C4Level:     meta.C4Level,
 		Name:        meta.Name,
 		Technology:  meta.Technology,
@@ -66,6 +79,7 @@ func buildExternalElement(impPath string, meta DependencyMetadata, elements map[
 	}
 
 	elements[impPath] = element
+	return id
 }
 
 func makeComponent(pkgPath string, doc string, isAggregated bool) ResolvedElement {

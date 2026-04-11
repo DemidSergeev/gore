@@ -9,8 +9,8 @@ import (
 func Parse(dir string, cfg config.ParserConfig) model.Model {
 	pkgs, mainModuleName := discoverPkgs(dir, cfg.Discover)
 	analysisResult := analyzePkgs(pkgs)
-	elements := resolveElements(analysisResult, mainModuleName, cfg.Resolver)
-	model := buildModel(analysisResult, elements)
-	model.Relations = buildRelations(model, analysisResult, elements)
+	resolveResult := resolveElements(analysisResult, mainModuleName, cfg.Resolver)
+	model := buildModel(resolveResult.Elements, cfg.Builder)
+	model.Relations = buildRelations(analysisResult, resolveResult.PkgToID)
 	return model
 }
