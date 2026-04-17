@@ -8,6 +8,7 @@ type Element struct {
 	Name        string
 	Description string
 	Technology  string
+	Tags        []string
 }
 
 type Model struct {

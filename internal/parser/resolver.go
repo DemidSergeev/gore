@@ -11,6 +11,7 @@ import (
 type ResolvedElement struct {
 	ID string
 	C4Level
+	Category
 	Name         string
 	Description  string
 	Technology   string
@@ -72,6 +73,7 @@ func buildExternalElement(impPath string, meta DependencyMetadata, elements map[
 	element := ResolvedElement{
 		ID:          id,
 		C4Level:     meta.C4Level,
+		Category:    meta.Category,
 		Name:        meta.Name,
 		Technology:  meta.Technology,
 		Description: string(meta.Category),
