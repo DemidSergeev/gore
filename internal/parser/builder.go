@@ -86,6 +86,17 @@ func getElementsByLevel(elements map[string]ResolvedElement) ([]model.Component,
 			})
 		}
 	}
+
+	slices.SortFunc(components, func(a, b model.Component) int {
+		return strings.Compare(a.ID, b.ID)
+	})
+	slices.SortFunc(containers, func(a, b model.Container) int {
+		return strings.Compare(a.ID, b.ID)
+	})
+	slices.SortFunc(systems, func(a, b model.SoftwareSystem) int {
+		return strings.Compare(a.ID, b.ID)
+	})
+
 	return components, containers, systems
 }
 
