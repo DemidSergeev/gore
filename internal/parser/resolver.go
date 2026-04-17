@@ -119,14 +119,14 @@ func updateProperties(relPath string, doc string, element *ResolvedElement) {
 // getAggregatedPath returns aggregated path of the package.
 func getAggregatedPath(pkgPath string, aggregationDepth int) string {
 	if aggregationDepth == 0 {
-		return pkgPath
+		return model.Sanitize(pkgPath)
 	}
 
 	parts := strings.Split(pkgPath, "/")
 	if len(parts) > aggregationDepth {
-		return strings.Join(parts[:aggregationDepth], "/")
+		return model.Sanitize(strings.Join(parts[:aggregationDepth], "/"))
 	}
-	return pkgPath
+	return model.Sanitize(pkgPath)
 }
 
 // deriveName takes the last part of the sanitized path to use as a display name.

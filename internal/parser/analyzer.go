@@ -43,7 +43,7 @@ func getActiveImports(pkg *packages.Package) []string {
 	for _, file := range pkg.Syntax {
 		// Для каждого импорта в этом файле проверяем активность
 		for _, imp := range file.Imports {
-			impPath := imp.Path.Value
+			impPath := strings.Trim(imp.Path.Value, "\"")
 
 			// Если это внутренняя зависимость нашего модуля — она всегда активна
 			// (или мы можем применить тот же анализ, если хотим супер-чистую схему)
