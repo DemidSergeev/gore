@@ -48,20 +48,20 @@ func resolveElements(analysisResult map[string]PkgAnalysis, mainModuleName strin
 
 func buildInternalElement(pkgPath string, analysis PkgAnalysis, mainModuleName string, elements map[string]ResolvedElement, cfg config.ResolverConfig) string {
 	aggrPath := getAggregatedPath(pkgPath, cfg.AggregationDepth)
-	relPath := strings.TrimPrefix(pkgPath, mainModuleName+"/")
-	isAggregated := relPath != aggrPath
+	isAggregated := aggrPath != pkgPath
 
+	id := model.Sanitize(aggrPath)
 	var element ResolvedElement
-	if el, exists := elements[aggrPath]; exists {
+	if el, exists := elements[id]; exists {
 		element = el
 	} else {
-		element = makeComponent(aggrPath, analysis.Doc, isAggregated)
+		element = makeComponent(id, analysis.Doc, isAggregated)
 	}
 
-	updateProperties(relPath, analysis.Doc, &element)
-	elements[aggrPath] = element
+	updateProperties(model.Sanitize(pkgPath), analysis.Doc, &element)
+	elements[id] = element
 
-	return aggrPath
+	return id
 }
 
 func buildExternalElement(impPath string, meta DependencyMetadata, elements map[string]ResolvedElement) string {
@@ -86,9 +86,9 @@ func buildExternalElement(impPath string, meta DependencyMetadata, elements map[
 
 func makeComponent(pkgPath string, doc string, isAggregated bool) ResolvedElement {
 	return ResolvedElement{
-		ID:           model.Sanitize(pkgPath),
+		ID:           pkgPath,
 		C4Level:      LevelComponent,
-		Name:         deriveName(pkgPath),
+		Name:         deriveName(pkgPath, 1),
 		Description:  getDescription(pkgPath, doc, isAggregated),
 		Technology:   "",
 		Properties:   make(map[string]string),
@@ -101,11 +101,11 @@ func getDescription(pkgPath string, doc string, isAggregated bool) string {
 		if doc != "" {
 			return doc
 		} else {
-			return "Go Package: " + pkgPath
+			return "Go Package: " + deriveName(pkgPath, 2)
 		}
 	}
 
-	return fmt.Sprintf("Aggregated Component %q", deriveName(pkgPath))
+	return fmt.Sprintf("Aggregated Component %q", deriveName(pkgPath, 1))
 
 	// TODO: move to another method to fill properties
 	// if hasAnyDoc(details) {
@@ -113,32 +113,32 @@ func getDescription(pkgPath string, doc string, isAggregated bool) string {
 	// }
 }
 
-func updateProperties(relPath string, doc string, element *ResolvedElement) {
+func updateProperties(pkgPath string, doc string, element *ResolvedElement) {
 	if doc == "" {
 		doc = "No description provided"
 	}
-	key := fmt.Sprintf("Package: %s", deriveName(relPath))
+	key := fmt.Sprintf("Package: %s", deriveName(pkgPath, 2))
 	element.Properties[key] = doc
 }
 
 // getAggregatedPath returns aggregated path of the package.
 func getAggregatedPath(pkgPath string, aggregationDepth int) string {
 	if aggregationDepth == 0 {
-		return model.Sanitize(pkgPath)
+		return pkgPath
 	}
 
 	parts := strings.Split(pkgPath, "/")
 	if len(parts) > aggregationDepth {
-		return model.Sanitize(strings.Join(parts[:aggregationDepth], "/"))
+		return strings.Join(parts[:aggregationDepth], "/")
 	}
-	return model.Sanitize(pkgPath)
+	return pkgPath
 }
 
-// deriveName takes the last part of the sanitized path to use as a display name.
-func deriveName(path string) string {
+// deriveName takes n last parts of the sanitized path to use as a display name.
+func deriveName(path string, n int) string {
 	if path == "root" {
 		return "root"
 	}
 	parts := strings.Split(path, "_")
-	return parts[len(parts)-1]
+	return strings.Join(parts[len(parts)-n:], "/")
 }
