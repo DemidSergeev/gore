@@ -103,7 +103,7 @@ func getDescription(pkgPath string, doc string, isAggregated bool) string {
 		}
 	}
 
-	return fmt.Sprintf("Aggregated Component %q", pkgPath)
+	return fmt.Sprintf("Aggregated Component %q", deriveName(pkgPath))
 
 	// TODO: move to another method to fill properties
 	// if hasAnyDoc(details) {
@@ -112,6 +112,9 @@ func getDescription(pkgPath string, doc string, isAggregated bool) string {
 }
 
 func updateProperties(relPath string, doc string, element *ResolvedElement) {
+	if doc == "" {
+		doc = "No description provided"
+	}
 	key := fmt.Sprintf("Package: %s", deriveName(relPath))
 	element.Properties[key] = doc
 }
@@ -134,6 +137,6 @@ func deriveName(path string) string {
 	if path == "root" {
 		return "root"
 	}
-	parts := strings.Split(path, "/")
+	parts := strings.Split(path, "_")
 	return parts[len(parts)-1]
 }

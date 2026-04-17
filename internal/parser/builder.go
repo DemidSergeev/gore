@@ -17,9 +17,7 @@ func buildModel(elements map[string]ResolvedElement, cfg config.BuilderConfig) m
 
 	mainSystem.Containers = append(mainSystem.Containers, appContainer)
 	for _, container := range containers {
-		if !container.IsExternal {
-			mainSystem.Containers = append(mainSystem.Containers, container)
-		}
+		mainSystem.Containers = append(mainSystem.Containers, container)
 	}
 
 	systems = append(systems, mainSystem)
@@ -60,11 +58,16 @@ func getElementsByLevel(elements map[string]ResolvedElement) ([]model.Component,
 	var containers []model.Container
 	var systems []model.SoftwareSystem
 	for _, el := range elements {
+		tags := []string{string(el.C4Level)}
+		if el.Category != "" {
+			tags = append(tags, string(el.Category))
+		}
 		element := model.Element{
 			ID:          el.ID,
 			Name:        el.Name,
 			Description: el.Description,
 			Technology:  el.Technology,
+			Tags:        tags,
 		}
 		switch el.C4Level {
 		case LevelComponent:
