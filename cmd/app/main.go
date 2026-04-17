@@ -19,8 +19,8 @@ func main() {
 	inputPath := flag.String("path", "./examples/go-rest-api", "Path to directory containing Go source files")
 	outputPath := flag.String("out", "/home/demid/structurizr/2-generated/workspace.dsl", "Path for resulting Structurizr DSL file")
 	systemName := flag.String("system-name", cfg.Parser.Builder.SystemName, "Software system name")
-	ignoredPkgNames := flag.String("ignore-pkgs", strings.Join(cfg.Parser.Discover.IgnoredPkgNames, ","), "Comma-separated list of package names to ignore")
-	ignoredFileNames := flag.String("ignore-files", strings.Join(cfg.Parser.Discover.IgnoredFileNames, ","), "Comma-separated list of file names to ignore")
+	ignoredPkgNames := flag.String("ignore-pkgs", strings.Join(cfg.Parser.Discover.IgnoredPkgPatterns, ","), "Comma-separated list of package names to ignore")
+	ignoredFileNames := flag.String("ignore-files", strings.Join(cfg.Parser.Discover.IgnoredPkgPatterns, ","), "Comma-separated list of file names to ignore")
 	aggregationDepth := flag.Int("aggregation-depth", cfg.Parser.Resolver.AggregationDepth, "Maximum level of package nesting to be treated as unique components. 0 - disable aggregation.")
 
 	flag.Parse()
@@ -28,10 +28,10 @@ func main() {
 	// Map flags back to config object
 	cfg.Parser.Builder.SystemName = *systemName
 	if *ignoredPkgNames != "" {
-		cfg.Parser.Discover.IgnoredPkgNames = strings.Split(*ignoredPkgNames, ",")
+		cfg.Parser.Discover.IgnoredPkgPatterns = strings.Split(*ignoredPkgNames, ",")
 	}
 	if *ignoredFileNames != "" {
-		cfg.Parser.Discover.IgnoredFileNames = strings.Split(*ignoredFileNames, ",")
+		cfg.Parser.Discover.IgnoredFilePatterns = strings.Split(*ignoredFileNames, ",")
 	}
 	cfg.Parser.Resolver.AggregationDepth = *aggregationDepth
 

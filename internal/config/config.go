@@ -12,7 +12,6 @@ type ParserConfig struct {
 	Analyzer AnalyzerConfig
 	Resolver ResolverConfig
 	Builder  BuilderConfig
-	Linker   LinkerConfig
 }
 
 // GeneratorConfig holds settings specific to the C4-model generation.
@@ -20,10 +19,10 @@ type GeneratorConfig struct {
 }
 
 type DiscoverConfig struct {
-	// IgnoredPkgNames specifies package names that should be excluded from the model.
-	IgnoredPkgNames []string
-	// IgnoredFileNames specifies file names that should be excluded from the model.
-	IgnoredFileNames []string
+	// IgnoredPkgPatterns matches against package names that should be excluded from the model.
+	IgnoredPkgPatterns []string
+	// IgnoredFilePatterns matches against file names that should be excluded from the model.
+	IgnoredFilePatterns []string
 }
 
 type AnalyzerConfig struct {
@@ -41,26 +40,22 @@ type BuilderConfig struct {
 	SystemName string
 }
 
-type LinkerConfig struct {
-}
-
 // DefaultConfig returns a configuration with sensible default values.
 func DefaultConfig() *Config {
 	return &Config{
 		Generator: GeneratorConfig{},
 		Parser: ParserConfig{
 			Discover: DiscoverConfig{
-				IgnoredPkgNames:  []string{"test", "errors", "log"},
-				IgnoredFileNames: []string{},
+				IgnoredPkgPatterns:  []string{`test`, `errors`, `log`, `mock`},
+				IgnoredFilePatterns: []string{`.*_test\.go$`},
 			},
 			Analyzer: AnalyzerConfig{},
 			Resolver: ResolverConfig{
-				AggregationDepth: 2,
+				AggregationDepth: 5,
 			},
 			Builder: BuilderConfig{
 				SystemName: "Software System",
 			},
-			Linker: LinkerConfig{},
 		},
 	}
 }
