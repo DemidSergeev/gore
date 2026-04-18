@@ -1,0 +1,23 @@
+# Path configuration
+path:
+  project-dir: "./examples/go-rest-api"
+  dsl-path: "/home/demid/structurizr/2-generated/workspace.dsl"
+
+# Analysis settings
+parser:
+  discover:
+    # Use single quotes (e.g. 'test') for regex patterns to avoid double escaping.
+    ignored-pkg-patterns:
+      - 'test'
+      - 'errors'
+      - 'log'
+      - 'mock'
+    ignored-file-patterns:
+      - '.*_test\.go$'
+  resolver:
+    aggregation-depth: 5
+  builder:
+    system-name: "Software System"
+
+# Generator settings (reserved for future use)
+generator: {}

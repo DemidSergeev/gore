@@ -1,61 +1,94 @@
 package config
 
-// Config holds the global configuration for the program.
+import (
+	"errors"
+	"log"
+
+	"github.com/spf13/viper"
+)
+
 type Config struct {
-	Parser    ParserConfig
-	Generator GeneratorConfig
+	Path      PathConfig      `mapstructure:"path"`
+	Parser    ParserConfig    `mapstructure:"parser"`
+	Generator GeneratorConfig `mapstructure:"generator"`
 }
 
-// ParserConfig holds settings specific to the source code analysis.
+type PathConfig struct {
+	ProjectDir string `mapstructure:"project-dir"`
+	DSLPath    string `mapstructure:"dsl-path"`
+}
+
 type ParserConfig struct {
-	Discover DiscoverConfig
-	Analyzer AnalyzerConfig
-	Resolver ResolverConfig
-	Builder  BuilderConfig
+	Discover DiscoverConfig `mapstructure:"discover"`
+	Analyzer AnalyzerConfig `mapstructure:"analyzer"`
+	Resolver ResolverConfig `mapstructure:"resolver"`
+	Builder  BuilderConfig  `mapstructure:"builder"`
 }
 
-// GeneratorConfig holds settings specific to the C4-model generation.
-type GeneratorConfig struct {
-}
+type GeneratorConfig struct{}
 
 type DiscoverConfig struct {
-	// IgnoredPkgPatterns matches against package names that should be excluded from the model.
-	IgnoredPkgPatterns []string
-	// IgnoredFilePatterns matches against file names that should be excluded from the model.
-	IgnoredFilePatterns []string
+	IgnoredPkgPatterns  []string `mapstructure:"ignored-pkg-patterns"`
+	IgnoredFilePatterns []string `mapstructure:"ignored-file-patterns"`
 }
 
-type AnalyzerConfig struct {
-}
+type AnalyzerConfig struct{}
 
 type ResolverConfig struct {
-	// AggregationDepth determines the maximum level of package nesting to be treated as unique components.
-	// Packages located deeper than this depth are collapsed into their ancestor at the specified level.
-	// For example, with Depth=2: "internal/billing/invoice/repository" becomes "internal/billing".
-	// A value of 0 disables aggregation, treating every package as a separate component.
-	AggregationDepth int
+	AggregationDepth int `mapstructure:"aggregation-depth"`
 }
 
 type BuilderConfig struct {
-	SystemName string
+	SystemName string `mapstructure:"system-name"`
 }
 
-// DefaultConfig returns a configuration with sensible default values.
 func DefaultConfig() *Config {
 	return &Config{
-		Generator: GeneratorConfig{},
+		Path: PathConfig{
+			ProjectDir: ".",
+			DSLPath:    "workspace.dsl",
+		},
 		Parser: ParserConfig{
 			Discover: DiscoverConfig{
-				IgnoredPkgPatterns:  []string{`test`, `errors`, `log`, `mock`},
+				IgnoredPkgPatterns:  []string{},
 				IgnoredFilePatterns: []string{`.*_test\.go$`},
 			},
 			Analyzer: AnalyzerConfig{},
 			Resolver: ResolverConfig{
-				AggregationDepth: 5,
+				AggregationDepth: 0,
 			},
 			Builder: BuilderConfig{
 				SystemName: "Software System",
 			},
 		},
+		Generator: GeneratorConfig{},
 	}
+}
+
+func LoadConfig() (*Config, error) {
+	cfg := DefaultConfig()
+
+	viper.SetConfigName(".gore")
+	viper.SetConfigType("yaml")
+	viper.AddConfigPath(".")
+
+	viper.SetEnvPrefix("GORE")
+	viper.AutomaticEnv()
+
+	// Attempt to read the config file
+	if err := viper.ReadInConfig(); err != nil {
+		var configFileNotFound viper.ConfigFileNotFoundError
+		if !errors.As(err, &configFileNotFound) {
+			return nil, err
+		}
+		log.Println("No .gore.yaml file found, using default configuration.")
+	}
+
+	log.Println("Using configuration file:", viper.ConfigFileUsed())
+
+	// Unmarshal merges everything (Defaults + File + Env + Flags) into the struct
+	if err := viper.Unmarshal(cfg); err != nil {
+		return nil, err
+	}
+	return cfg, nil
 }
