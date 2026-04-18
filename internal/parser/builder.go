@@ -10,7 +10,7 @@ import (
 
 func buildModel(elements map[string]ResolvedElement, cfg config.BuilderConfig) model.Model {
 	mainSystem := makeMainSoftwareSystem(cfg)
-	appContainer := makeAppContainer(elements)
+	appContainer := makeAppContainer()
 
 	components, containers, systems := getElementsByLevel(elements)
 	appContainer.Components = components
@@ -40,7 +40,7 @@ func makeMainSoftwareSystem(cfg config.BuilderConfig) model.SoftwareSystem {
 }
 
 // creates target app container
-func makeAppContainer(elements map[string]ResolvedElement) model.Container {
+func makeAppContainer() model.Container {
 	appContainer := model.Container{
 		Element: model.Element{
 			ID:          "api_app",

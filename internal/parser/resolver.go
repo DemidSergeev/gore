@@ -24,7 +24,7 @@ type ResolveResult struct {
 	PkgToID  map[string]string
 }
 
-func resolveElements(analysisResult map[string]PkgAnalysis, mainModuleName string, cfg config.ResolverConfig) ResolveResult {
+func resolveElements(analysisResult map[string]PkgAnalysis, cfg config.ResolverConfig) ResolveResult {
 	res := ResolveResult{
 		Elements: make(map[string]ResolvedElement),
 		PkgToID:  make(map[string]string),
@@ -32,7 +32,7 @@ func resolveElements(analysisResult map[string]PkgAnalysis, mainModuleName strin
 
 	for pkgPath, analysis := range analysisResult {
 		if analysis.IsMain {
-			aggrPath := buildInternalElement(pkgPath, analysis, mainModuleName, res.Elements, cfg)
+			aggrPath := buildInternalElement(pkgPath, analysis, res.Elements, cfg)
 			res.PkgToID[pkgPath] = aggrPath
 		}
 		for _, impPath := range analysis.ActiveImports {
@@ -46,7 +46,7 @@ func resolveElements(analysisResult map[string]PkgAnalysis, mainModuleName strin
 	return res
 }
 
-func buildInternalElement(pkgPath string, analysis PkgAnalysis, mainModuleName string, elements map[string]ResolvedElement, cfg config.ResolverConfig) string {
+func buildInternalElement(pkgPath string, analysis PkgAnalysis, elements map[string]ResolvedElement, cfg config.ResolverConfig) string {
 	aggrPath := getAggregatedPath(pkgPath, cfg.AggregationDepth)
 	isAggregated := aggrPath != pkgPath
 
@@ -106,11 +106,6 @@ func getDescription(pkgPath string, doc string, isAggregated bool) string {
 	}
 
 	return fmt.Sprintf("Aggregated Component %q", deriveName(pkgPath, 1))
-
-	// TODO: move to another method to fill properties
-	// if hasAnyDoc(details) {
-	// 	comp.Properties = aggregatedComponentProperties(details)
-	// }
 }
 
 func updateProperties(pkgPath string, doc string, element *ResolvedElement) {
