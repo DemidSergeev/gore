@@ -1,21 +1,25 @@
 package parser
 
 import (
+	"fmt"
 	"go/ast"
-	"log"
 	"regexp"
 
 	"github.com/DemidSergeev/gore/internal/config"
+	"github.com/DemidSergeev/gore/internal/logger"
 	"golang.org/x/tools/go/packages"
 )
 
-func discoverPkgs(dir string, cfg config.DiscoverConfig) []*packages.Package {
-	pkgs := loadPkgs(dir)
+func discoverPkgs(dir string, cfg config.DiscoverConfig) ([]*packages.Package, error) {
+	pkgs, err := loadPkgs(dir)
+	if err != nil {
+		return nil, fmt.Errorf("failed to discover packages in %q: %w", dir, err)
+	}
 	filteredPkgs := filterPkgs(pkgs, cfg.IgnoredPkgPatterns, cfg.IgnoredPkgPatterns)
-	return filteredPkgs
+	return filteredPkgs, nil
 }
 
-func loadPkgs(dir string) []*packages.Package {
+func loadPkgs(dir string) ([]*packages.Package, error) {
 	cfg := &packages.Config{
 		Mode: packages.NeedName | packages.NeedImports |
 			packages.NeedDeps | packages.NeedFiles |
@@ -25,9 +29,9 @@ func loadPkgs(dir string) []*packages.Package {
 
 	pkgs, err := packages.Load(cfg, "./...")
 	if err != nil {
-		log.Fatalf("Error: load packages: %v", err)
+		return nil, fmt.Errorf("failed to load Go packages from %q: %w", dir, err)
 	}
-	return pkgs
+	return pkgs, nil
 }
 
 func filterPkgs(pkgs []*packages.Package, ignoredPkgPatterns []string, ignoredFilePatterns []string) []*packages.Package {
@@ -64,7 +68,7 @@ func matchesAny(patterns []string, text string) bool {
 	for _, pattern := range patterns {
 		matched, err := regexp.MatchString(pattern, text)
 		if err != nil {
-			log.Printf("Warning: invalid regex pattern %q: %v", pattern, err)
+			logger.Log.Warn("invalid regex pattern", "pattern", pattern, "err", err)
 			continue
 		}
 		if matched {

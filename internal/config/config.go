@@ -2,8 +2,10 @@ package config
 
 import (
 	"errors"
-	"log"
+	"fmt"
+	"strings"
 
+	"github.com/DemidSergeev/gore/internal/logger"
 	"github.com/spf13/viper"
 )
 
@@ -78,17 +80,27 @@ func LoadConfig() (*Config, error) {
 	// Attempt to read the config file
 	if err := viper.ReadInConfig(); err != nil {
 		var configFileNotFound viper.ConfigFileNotFoundError
-		if !errors.As(err, &configFileNotFound) {
-			return nil, err
+		if errors.As(err, &configFileNotFound) {
+			logger.Log.Info("no .gore.yaml file found, using default configuration")
+			return cfg, nil
 		}
-		log.Println("No .gore.yaml file found, using default configuration.")
+		return nil, err
 	}
 
-	log.Println("Using configuration file:", viper.ConfigFileUsed())
+	logger.Log.Info("loaded configuration file", "config_file", viper.ConfigFileUsed())
 
 	// Unmarshal merges everything (Defaults + File + Env + Flags) into the struct
 	if err := viper.Unmarshal(cfg); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
 	}
+
+	// Manual override for slice-based flags that aren't natively handled by Unmarshal
+	if ignPkgs := viper.GetString("ignore-pkgs"); ignPkgs != "" {
+		cfg.Parser.Discover.IgnoredPkgPatterns = strings.Split(ignPkgs, ",")
+	}
+	if ignFiles := viper.GetString("ignore-files"); ignFiles != "" {
+		cfg.Parser.Discover.IgnoredFilePatterns = strings.Split(ignFiles, ",")
+	}
+
 	return cfg, nil
 }

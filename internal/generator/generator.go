@@ -6,7 +6,7 @@ import (
 )
 
 // GenerateDSL является основной точкой входа конвейера генерации
-func GenerateDSL(m model.Model, cfg config.GeneratorConfig) string {
+func GenerateDSL(m model.Model, cfg config.GeneratorConfig) (string, error) {
 	p := dslPrinter{}
 
 	p.StartBlock("workspace")
@@ -23,5 +23,5 @@ func GenerateDSL(m model.Model, cfg config.GeneratorConfig) string {
 
 	p.EndBlock() // workspace
 
-	return p.String()
+	return p.String(), nil
 }

@@ -1,17 +1,20 @@
 package writer
 
 import (
-	"log"
+	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/DemidSergeev/gore/internal/logger"
 )
 
-func OutputDSL(path string, dslContent string) {
+func OutputDSL(path string, dslContent string) error {
 	outputDir := filepath.Dir(path)
 	os.MkdirAll(outputDir, 0755)
 
 	if err := os.WriteFile(path, []byte(dslContent), 0644); err != nil {
-		log.Fatalf("Write failed: %v", err)
+		return fmt.Errorf("failed to write to %q: %w", path, err)
 	}
-	log.Printf("DSL saved to: %q\n", path)
+	logger.Log.Info("DSL saved", "path", path)
+	return nil
 }

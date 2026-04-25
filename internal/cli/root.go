@@ -1,12 +1,11 @@
 package cli
 
 import (
-	"log"
 	"os"
-	"strings"
 
 	"github.com/DemidSergeev/gore/internal/config"
 	"github.com/DemidSergeev/gore/internal/generator"
+	"github.com/DemidSergeev/gore/internal/logger"
 	"github.com/DemidSergeev/gore/internal/parser"
 	"github.com/DemidSergeev/gore/internal/writer"
 	"github.com/spf13/cobra"
@@ -16,7 +15,10 @@ import (
 var rootCmd = &cobra.Command{
 	Use:   "gore",
 	Short: "Gore generates C4 Structurizr DSL from Go code",
-	Run:   run,
+	PersistentPreRun: func(cmd *cobra.Command, args []string) {
+		logger.Init(viper.GetBool("debug"))
+	},
+	RunE: run,
 }
 
 func Execute() {
@@ -26,6 +28,9 @@ func Execute() {
 }
 
 func init() {
+	// Debug flag
+	rootCmd.PersistentFlags().Bool("debug", false, "Enable debug logging")
+
 	// Flags use the same names as the mapstructure tags
 	rootCmd.Flags().String("project-dir", ".", "Path to source")
 	rootCmd.Flags().String("dsl-path", "workspace.dsl", "Output path")
@@ -37,24 +42,31 @@ func init() {
 	rootCmd.Flags().String("ignore-files", "", "Comma-separated ignored files")
 
 	viper.BindPFlags(rootCmd.Flags())
+	viper.BindPFlags(rootCmd.PersistentFlags())
 }
 
-func run(cmd *cobra.Command, args []string) {
+func run(cmd *cobra.Command, args []string) error {
 	cfg, err := config.LoadConfig()
 	if err != nil {
-		log.Fatalf("Error loading config: %v", err)
-	}
-
-	// Manual override for slice-based flags that aren't natively handled by Unmarshal
-	if ignPkgs := viper.GetString("ignore-pkgs"); ignPkgs != "" {
-		cfg.Parser.Discover.IgnoredPkgPatterns = strings.Split(ignPkgs, ",")
-	}
-	if ignFiles := viper.GetString("ignore-files"); ignFiles != "" {
-		cfg.Parser.Discover.IgnoredFilePatterns = strings.Split(ignFiles, ",")
+		logger.Log.Error("failed to load config", "error", err)
+		return err
 	}
 
 	// Logic flow
-	model := parser.Parse(cfg.Path.ProjectDir, cfg.Parser)
-	dslContent := generator.GenerateDSL(model, cfg.Generator)
-	writer.OutputDSL(cfg.Path.DSLPath, dslContent)
+	model, err := parser.Parse(cfg.Path.ProjectDir, cfg.Parser)
+	if err != nil {
+		logger.Log.Error("failed to parse packages into model", "project_dir", cfg.Path.ProjectDir, "error", err)
+		return err
+	}
+	dslContent, err := generator.GenerateDSL(model, cfg.Generator)
+	if err != nil {
+		logger.Log.Error("failed to generate DSL", "error", err)
+		return err
+	}
+	err = writer.OutputDSL(cfg.Path.DSLPath, dslContent)
+	if err != nil {
+		logger.Log.Error("failed to output DSL", "dsl_path", cfg.Path.DSLPath, "error", err)
+		return err
+	}
+	return nil
 }
