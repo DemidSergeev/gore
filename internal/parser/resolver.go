@@ -130,9 +130,18 @@ func getAggregatedPath(pkgPath string, aggregationDepth int) string {
 
 // deriveName takes n last parts of the sanitized path to use as a display name.
 func deriveName(path string, n int) string {
-	if path == "root" {
-		return "root"
-	}
 	parts := strings.Split(path, "_")
-	return strings.Join(parts[len(parts)-n:], "/")
+
+	// If path is empty or n is invalid, handle gracefully
+	if len(parts) == 0 {
+		return "unknown"
+	}
+
+	// If n is larger than the number of parts, we take everything we have
+	start := len(parts) - n
+	if start < 0 {
+		start = 0
+	}
+
+	return strings.Join(parts[start:], "/")
 }
