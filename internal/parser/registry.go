@@ -1,40 +1,34 @@
 package parser
 
-type Category string
+import (
+	"os"
 
-const (
-	CatDatabase      Category = "Database"
-	CatMessageBroker Category = "Message broker"
-	CatCache         Category = "Cache"
-	CatExternalAPI   Category = "External API"
-	CatCloudProvider Category = "Cloud Provider"
+	"gopkg.in/yaml.v3"
 )
 
-var Registry = map[string]DependencyMetadata{
-	// Базы данных (обычно это Container на C2)
-	"database/sql":                {"Relational Database", "SQL", LevelContainer, CatDatabase},
-	"github.com/go-ozzo/ozzo-dbx": {"Relational Database", "SQL", LevelContainer, CatDatabase},
-	"github.com/lib/pq":           {"PostgreSQL", "Postgres Driver", LevelContainer, CatDatabase},
-	"github.com/jackc/pgx/v5":     {"PostgreSQL", "pgx Driver", LevelContainer, CatDatabase},
-	"gorm.io/gorm":                {"Database", "GORM", LevelContainer, CatDatabase},
-	"go.mongodb.org/mongo-driver": {"MongoDB", "MongoDB Protocol", LevelContainer, CatDatabase},
+// Registry is now private; it's populated at startup
+var registry = make(map[string]DependencyMetadata)
 
-	// Брокеры и очереди (Container)
-	"github.com/streadway/amqp":     {"RabbitMQ", "AMQP", LevelContainer, CatMessageBroker},
-	"github.com/segmentio/kafka-go": {"Kafka", "Kafka Protocol", LevelContainer, CatMessageBroker},
+// LoadRegistry reads the YAML and populates the map
+func LoadRegistry(path string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
 
-	// Кэш (Container)
-	"github.com/redis/go-redis/v9": {"Redis", "Redis Protocol", LevelContainer, CatCache},
+	var container struct {
+		Dependencies map[string]DependencyMetadata `yaml:"dependencies"`
+	}
 
-	// Внешние системы (обычно это Software System на C1)
-	"net/http":               {"External API", "HTTP/JSON", LevelSoftwareSystem, CatExternalAPI},
-	"google.golang.org/grpc": {"gRPC Service", "gRPC", LevelSoftwareSystem, CatExternalAPI},
+	if err := yaml.Unmarshal(data, &container); err != nil {
+		return err
+	}
 
-	// Облака (Software System)
-	"github.com/aws/aws-sdk-go-v2": {"AWS", "AWS SDK", LevelSoftwareSystem, CatCloudProvider},
+	registry = container.Dependencies
+	return nil
 }
 
 func findDependency(pkgPath string) (DependencyMetadata, bool) {
-	meta, ok := Registry[pkgPath]
+	meta, ok := registry[pkgPath]
 	return meta, ok
 }

@@ -16,8 +16,9 @@ type Config struct {
 }
 
 type PathConfig struct {
-	ProjectDir string `mapstructure:"project-dir"`
-	DSLPath    string `mapstructure:"dsl-path"`
+	ProjectDir   string `mapstructure:"project-dir"`
+	RegistryPath string `mapstructure:"registry-path"`
+	DSLPath      string `mapstructure:"dsl-path"`
 }
 
 type ParserConfig struct {
@@ -47,8 +48,9 @@ type BuilderConfig struct {
 func DefaultConfig() *Config {
 	return &Config{
 		Path: PathConfig{
-			ProjectDir: ".",
-			DSLPath:    "workspace.dsl",
+			ProjectDir:   ".",
+			RegistryPath: "configs/registry.yaml",
+			DSLPath:      "workspace.dsl",
 		},
 		Parser: ParserConfig{
 			Discover: DiscoverConfig{
@@ -67,12 +69,10 @@ func DefaultConfig() *Config {
 	}
 }
 
-func LoadConfig() (*Config, error) {
+func LoadConfig(path string) (*Config, error) {
 	cfg := DefaultConfig()
 
-	viper.SetConfigName(".gore")
-	viper.SetConfigType("yaml")
-	viper.AddConfigPath(".")
+	viper.SetConfigFile(path)
 
 	viper.SetEnvPrefix("GORE")
 	viper.AutomaticEnv()

@@ -31,6 +31,7 @@ func init() {
 	// Debug flag
 	rootCmd.PersistentFlags().Bool("debug", false, "Enable debug logging")
 
+	rootCmd.Flags().StringP("config", "f", "configs/gore.yaml", "Path to config file")
 	// Flags use the same names as the mapstructure tags
 	rootCmd.Flags().String("project-dir", ".", "Path to source")
 	rootCmd.Flags().String("dsl-path", "workspace.dsl", "Output path")
@@ -46,9 +47,13 @@ func init() {
 }
 
 func run(cmd *cobra.Command, args []string) error {
-	cfg, err := config.LoadConfig()
+	cfg, err := config.LoadConfig(viper.GetString("config"))
 	if err != nil {
 		logger.Log.Error("failed to load config", "error", err)
+		return err
+	}
+	if err = parser.LoadRegistry(cfg.Path.RegistryPath); err != nil {
+		logger.Log.Error("failed to load registry", "error", err)
 		return err
 	}
 

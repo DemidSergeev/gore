@@ -1,0 +1,81 @@
+dependencies:
+  # --- Databases ---
+  database/sql: { name: "Relational Database", technology: "SQL", c4level: "Container", category: "Database" }
+  github.com/lib/pq: { name: "PostgreSQL", technology: "Postgres Driver", c4level: "Container", category: "Database" }
+  github.com/jackc/pgx/v5: { name: "PostgreSQL", technology: "pgx Driver", c4level: "Container", category: "Database" }
+  github.com/go-sql-driver/mysql: { name: "MySQL", technology: "MySQL Protocol", c4level: "Container", category: "Database" }
+  github.com/denisenkom/go-mssqldb: { name: "SQL Server", technology: "T-SQL", c4level: "Container", category: "Database" }
+  github.com/mattn/go-sqlite3: { name: "SQLite", technology: "SQLite", c4level: "Container", category: "Database" }
+  gorm.io/gorm: { name: "Database", technology: "GORM", c4level: "Container", category: "Database" }
+  entgo.io/ent: { name: "Database", technology: "Ent ORM", c4level: "Container", category: "Database" }
+  go.mongodb.org/mongo-driver: { name: "MongoDB", technology: "MongoDB Protocol", c4level: "Container", category: "Database" }
+  github.com/neo4j/neo4j-go-driver: { name: "Neo4j", technology: "Bolt", c4level: "Container", category: "Database" }
+  github.com/ClickHouse/clickhouse-go: { name: "ClickHouse", technology: "Native TCP/HTTP", c4level: "Container", category: "Database" }
+  github.com/gocql/gocql: { name: "Cassandra", technology: "CQL", c4level: "Container", category: "Database" }
+  github.com/arangodb/go-driver: { name: "ArangoDB", technology: "VelocyPack", c4level: "Container", category: "Database" }
+  github.com/dgraph-io/dgraph-go: { name: "Dgraph", technology: "gRPC", c4level: "Container", category: "Database" }
+  github.com/qdrant/qdrant-go: { name: "Qdrant", technology: "Vector Search", c4level: "Container", category: "Database" }
+  github.com/milvus-io/milvus-sdk-go: { name: "Milvus", technology: "Vector Search", c4level: "Container", category: "Database" }
+  github.com/influxdata/influxdb-client-go: { name: "InfluxDB", technology: "TSDB", c4level: "Container", category: "Database" }
+  github.com/cockroachdb/cockroach-go: { name: "CockroachDB", technology: "Postgres Wire", c4level: "Container", category: "Database" }
+
+  # --- Search Engines ---
+  github.com/elastic/go-elasticsearch: { name: "Elasticsearch", technology: "REST/JSON", c4level: "Software System", category: "Search Engine" }
+  github.com/algolia/algoliasearch-client-go: { name: "Algolia", technology: "REST/JSON", c4level: "Software System", category: "Search Engine" }
+  github.com/meilisearch/meilisearch-go: { name: "Meilisearch", technology: "REST/JSON", c4level: "Software System", category: "Search Engine" }
+  github.com/typesense/typesense-go: { name: "Typesense", technology: "REST/JSON", c4level: "Software System", category: "Search Engine" }
+
+  # --- Message Brokers, Queues & Workflows ---
+  github.com/rabbitmq/amqp091-go: { name: "RabbitMQ", technology: "AMQP", c4level: "Container", category: "Message broker" }
+  github.com/segmentio/kafka-go: { name: "Kafka", technology: "Kafka Protocol", c4level: "Container", category: "Message broker" }
+  github.com/IBM/sarama: { name: "Kafka", technology: "Sarama", c4level: "Container", category: "Message broker" }
+  github.com/nats-io/nats.go: { name: "NATS", technology: "NATS Protocol", c4level: "Container", category: "Message broker" }
+  github.com/apache/pulsar-client-go: { name: "Apache Pulsar", technology: "Pulsar Protocol", c4level: "Container", category: "Message broker" }
+  github.com/eclipse/paho.mqtt.golang: { name: "MQTT Broker", technology: "MQTT", c4level: "Container", category: "Message broker" }
+  github.com/temporalio/sdk-go: { name: "Temporal", technology: "Workflow Engine", c4level: "Software System", category: "Message broker" }
+  github.com/hibiken/asynq: { name: "Redis Queue", technology: "Redis", c4level: "Container", category: "Message broker" }
+  github.com/nsqio/go-nsq: { name: "NSQ", technology: "NSQ Protocol", c4level: "Container", category: "Message broker" }
+
+  # --- Cache ---
+  github.com/redis/go-redis/v9: { name: "Redis", technology: "Redis Protocol", c4level: "Container", category: "Cache" }
+  github.com/dgraph-io/ristretto: { name: "Ristretto", technology: "In-Memory", c4level: "Container", category: "Cache" }
+  github.com/bradfitz/gomemcache/memcache: { name: "Memcached", technology: "Memcached", c4level: "Container", category: "Cache" }
+
+  # --- External APIs / Communication ---
+  net/http: { name: "External API", technology: "HTTP/JSON", c4level: "Software System", category: "External API" }
+  google.golang.org/grpc: { name: "gRPC Service", technology: "gRPC", c4level: "Software System", category: "External API" }
+  github.com/go-resty/resty: { name: "External HTTP Service", technology: "REST", c4level: "Software System", category: "External API" }
+  github.com/99designs/gqlgen: { name: "GraphQL API", technology: "GraphQL", c4level: "Software System", category: "External API" }
+  github.com/machinebox/graphql: { name: "GraphQL API", technology: "GraphQL", c4level: "Software System", category: "External API" }
+  github.com/twitchtv/twirp: { name: "Twirp Service", technology: "Protobuf/HTTP", c4level: "Software System", category: "External API" }
+  github.com/gorilla/websocket: { name: "WebSocket Service", technology: "WS", c4level: "Container", category: "Communication" }
+  github.com/stripe/stripe-go: { name: "Stripe", technology: "Payment Gateway", c4level: "Software System", category: "External API" }
+  github.com/sendgrid/sendgrid-go: { name: "SendGrid", technology: "Email Service", c4level: "Software System", category: "External API" }
+  github.com/mailgun/mailgun-go: { name: "Mailgun", technology: "Email Service", c4level: "Software System", category: "External API" }
+
+  # --- Cloud Providers & Infrastructure ---
+  github.com/aws/aws-sdk-go-v2: { name: "AWS", technology: "AWS SDK", c4level: "Software System", category: "Cloud Provider" }
+  cloud.google.com/go: { name: "GCP", technology: "Google Cloud SDK", c4level: "Software System", category: "Cloud Provider" }
+  github.com/Azure/azure-sdk-for-go: { name: "Azure", technology: "Azure SDK", c4level: "Software System", category: "Cloud Provider" }
+  k8s.io/client-go: { name: "Kubernetes", technology: "K8s API", c4level: "Software System", category: "Infrastructure" }
+  github.com/hashicorp/consul/api: { name: "Consul", technology: "Service Discovery", c4level: "Software System", category: "Infrastructure" }
+  github.com/hashicorp/vault/api: { name: "HashiCorp Vault", technology: "Secret Management", c4level: "Software System", category: "Security" }
+  github.com/digitalocean/godo: { name: "DigitalOcean", technology: "DO API", c4level: "Software System", category: "Cloud Provider" }
+  github.com/cloudflare/cloudflare-go: { name: "Cloudflare", technology: "CDN/WAF", c4level: "Software System", category: "Infrastructure" }
+
+  # --- Observability ---
+  github.com/prometheus/client_golang: { name: "Prometheus", technology: "Metrics", c4level: "Software System", category: "Observability" }
+  go.opentelemetry.io/otel: { name: "OpenTelemetry", technology: "OTLP", c4level: "Software System", category: "Observability" }
+  github.com/getsentry/sentry-go: { name: "Sentry", technology: "Error Tracking", c4level: "Software System", category: "Observability" }
+  github.com/DataDog/datadog-go: { name: "Datadog", technology: "Monitoring", c4level: "Software System", category: "Observability" }
+  github.com/newrelic/newrelic-client-go: { name: "New Relic", technology: "Monitoring", c4level: "Software System", category: "Observability" }
+  github.com/honeycombio/beeline-go: { name: "Honeycomb", technology: "Tracing", c4level: "Software System", category: "Observability" }
+  github.com/jaegertracing/jaeger-client-go: { name: "Jaeger", technology: "Tracing", c4level: "Software System", category: "Observability" }
+
+  # --- Identity & Access Management ---
+  github.com/coreos/go-oidc: { name: "OIDC Provider", technology: "OIDC", c4level: "Software System", category: "Authentication" }
+  github.com/auth0/go-auth0: { name: "Auth0", technology: "OAuth2", c4level: "Software System", category: "Authentication" }
+  github.com/okta/okta-sdk-golang: { name: "Okta", technology: "OAuth2", c4level: "Software System", category: "Authentication" }
+  github.com/ory/kratos-client-go: { name: "Ory Kratos", technology: "Identity", c4level: "Software System", category: "Authentication" }
+  github.com/keycloak/keycloak-admin-go: { name: "Keycloak", technology: "IAM", c4level: "Software System", category: "Authentication" }
+  github.com/casbin/casbin: { name: "Access Control", technology: "RBAC", c4level: "Container", category: "Security" }

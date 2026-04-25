@@ -40,7 +40,6 @@ func resolveElements(analysisResult map[string]PkgAnalysis, cfg config.ResolverC
 				id := buildExternalElement(impPath, meta, res.Elements)
 				res.PkgToID[impPath] = id
 			}
-
 		}
 	}
 	return res
@@ -72,7 +71,7 @@ func buildExternalElement(impPath string, meta DependencyMetadata, elements map[
 
 	element := ResolvedElement{
 		ID:          id,
-		C4Level:     meta.C4Level,
+		C4Level:     meta.Level,
 		Category:    meta.Category,
 		Name:        meta.Name,
 		Technology:  meta.Technology,
