@@ -32,18 +32,23 @@ func init() {
 	rootCmd.PersistentFlags().Bool("debug", false, "Enable debug logging")
 
 	rootCmd.Flags().StringP("config", "f", "configs/gore.yaml", "Path to config file")
-	// Flags use the same names as the mapstructure tags
-	rootCmd.Flags().String("project-dir", ".", "Path to source")
-	rootCmd.Flags().String("dsl-path", "workspace.dsl", "Output path")
-	rootCmd.Flags().String("system-name", "Software System", "Software system name")
-	rootCmd.Flags().Int("aggregation-depth", 0, "Aggregation depth")
+	viper.BindPFlag("config", rootCmd.Flags().Lookup("config"))
 
-	// Helper flags for slices (Manual split needed as Viper handles these as strings)
+	rootCmd.Flags().String("project-dir", ".", "Path to source")
+	viper.BindPFlag("path.project-dir", rootCmd.Flags().Lookup("project-dir"))
+
+	rootCmd.Flags().String("dsl-path", "workspace.dsl", "Output path")
+	viper.BindPFlag("path.dsl-path", rootCmd.Flags().Lookup("dsl-path"))
+
+	rootCmd.Flags().String("system-name", "Software System", "Software system name")
+	viper.BindPFlag("parser.builder.system-name", rootCmd.Flags().Lookup("system-name"))
+
+	rootCmd.Flags().Int("aggregation-depth", 0, "Aggregation depth")
+	viper.BindPFlag("parser.resolver.aggregation-depth", rootCmd.Flags().Lookup("aggregation-depth"))
+
+	// Keep these as they were, they remain manual because they don't map 1:1 to a single struct field
 	rootCmd.Flags().String("ignore-pkgs", "", "Comma-separated ignored packages")
 	rootCmd.Flags().String("ignore-files", "", "Comma-separated ignored files")
-
-	viper.BindPFlags(rootCmd.Flags())
-	viper.BindPFlags(rootCmd.PersistentFlags())
 }
 
 func run(cmd *cobra.Command, args []string) error {

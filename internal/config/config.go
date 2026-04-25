@@ -81,7 +81,7 @@ func LoadConfig(path string) (*Config, error) {
 	if err := viper.ReadInConfig(); err != nil {
 		var configFileNotFound viper.ConfigFileNotFoundError
 		if errors.As(err, &configFileNotFound) {
-			logger.Log.Info("no .gore.yaml file found, using default configuration")
+			logger.Log.Info("no config file found, using default configuration", "path", path)
 			return cfg, nil
 		}
 		return nil, err
