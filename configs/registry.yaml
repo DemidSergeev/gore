@@ -6,8 +6,9 @@ dependencies:
   github.com/go-sql-driver/mysql: { name: "MySQL", technology: "MySQL Protocol", c4level: "Container", category: "Database" }
   github.com/denisenkom/go-mssqldb: { name: "SQL Server", technology: "T-SQL", c4level: "Container", category: "Database" }
   github.com/mattn/go-sqlite3: { name: "SQLite", technology: "SQLite", c4level: "Container", category: "Database" }
-  gorm.io/gorm: { name: "Database", technology: "GORM", c4level: "Container", category: "Database" }
-  entgo.io/ent: { name: "Database", technology: "Ent ORM", c4level: "Container", category: "Database" }
+  gorm.io/gorm: { name: "Database Abstraction", technology: "GORM", c4level: "Container", category: "Database" }
+  entgo.io/ent: { name: "Database Abstraction", technology: "Ent ORM", c4level: "Container", category: "Database" }
+  github.com/go-ozzo/ozzo-dbx: { name: "Database Abstraction", technology: "ozzo-dbx ORM", c4level: "Container", category: "Database" }
   go.mongodb.org/mongo-driver: { name: "MongoDB", technology: "MongoDB Protocol", c4level: "Container", category: "Database" }
   github.com/neo4j/neo4j-go-driver: { name: "Neo4j", technology: "Bolt", c4level: "Container", category: "Database" }
   github.com/ClickHouse/clickhouse-go: { name: "ClickHouse", technology: "Native TCP/HTTP", c4level: "Container", category: "Database" }
