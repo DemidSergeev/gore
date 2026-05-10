@@ -14,11 +14,8 @@ import (
 
 var rootCmd = &cobra.Command{
 	Use:   "gore",
-	Short: "Gore generates C4 Structurizr DSL from Go code",
-	PersistentPreRun: func(cmd *cobra.Command, args []string) {
-		logger.Init(viper.GetBool("debug"))
-	},
-	RunE: run,
+	Short: "GoRe reconstructs software architecture by generating C4 Structurizr DSL from Go code",
+	RunE:  run,
 }
 
 func Execute() {
@@ -30,6 +27,7 @@ func Execute() {
 func init() {
 	// Debug flag
 	rootCmd.PersistentFlags().Bool("debug", false, "Enable debug logging")
+	viper.BindPFlag("debug", rootCmd.PersistentFlags().Lookup("debug"))
 
 	rootCmd.Flags().StringP("config", "f", "configs/gore.yaml", "Path to config file")
 	viper.BindPFlag("config", rootCmd.Flags().Lookup("config"))
@@ -52,6 +50,8 @@ func init() {
 }
 
 func run(cmd *cobra.Command, args []string) error {
+	logger.Init(viper.GetBool("debug"))
+
 	cfg, err := config.LoadConfig(viper.GetString("config"))
 	if err != nil {
 		logger.Log.Error("failed to load config", "error", err)
