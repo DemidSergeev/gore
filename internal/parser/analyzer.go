@@ -14,6 +14,7 @@ type PkgAnalysis struct {
 }
 
 func analyzePkgs(pkgs []*packages.Package) map[string]PkgAnalysis {
+	logger.Log.Info("Starting package analysis", "count", len(pkgs))
 	analysisResults := make(map[string]PkgAnalysis)
 
 	for _, pkg := range pkgs {

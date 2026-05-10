@@ -102,5 +102,12 @@ func LoadConfig(path string) (*Config, error) {
 		cfg.Parser.Discover.IgnoredFilePatterns = strings.Split(ignFiles, ",")
 	}
 
+	logger.Log.Debug(
+		"final configuration",
+		"path", cfg.Path,
+		"parser", cfg.Parser,
+		"generator", cfg.Generator,
+	)
+
 	return cfg, nil
 }

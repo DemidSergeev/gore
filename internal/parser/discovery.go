@@ -15,7 +15,11 @@ func discoverPkgs(dir string, cfg config.DiscoverConfig) ([]*packages.Package, e
 	if err != nil {
 		return nil, fmt.Errorf("failed to discover packages in %q: %w", dir, err)
 	}
-	filteredPkgs := filterPkgs(pkgs, cfg.IgnoredPkgPatterns, cfg.IgnoredPkgPatterns)
+	logger.Log.Info("Initial packages loaded", "initial_count", len(pkgs))
+
+	filteredPkgs := filterPkgs(pkgs, cfg.IgnoredPkgPatterns, cfg.IgnoredFilePatterns)
+	logger.Log.Info("Package discovery completed", "remaining_count", len(filteredPkgs))
+
 	return filteredPkgs, nil
 }
 
@@ -38,6 +42,7 @@ func filterPkgs(pkgs []*packages.Package, ignoredPkgPatterns []string, ignoredFi
 	var filteredPkgs []*packages.Package
 	for _, pkg := range pkgs {
 		if matchesAny(ignoredPkgPatterns, pkg.PkgPath) {
+			logger.Log.Debug("Package excluded by pattern", "pkg", pkg.PkgPath)
 			continue
 		}
 
@@ -48,6 +53,8 @@ func filterPkgs(pkgs []*packages.Package, ignoredPkgPatterns []string, ignoredFi
 			if !matchesAny(ignoredFilePatterns, filePath) {
 				newSyntax = append(newSyntax, pkg.Syntax[i])
 				newGoFiles = append(newGoFiles, filePath)
+			} else {
+				logger.Log.Debug("File excluded by pattern", "file", filePath)
 			}
 		}
 
