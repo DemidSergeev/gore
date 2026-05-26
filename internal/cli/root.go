@@ -7,6 +7,7 @@ import (
 	"github.com/DemidSergeev/gore/internal/generator"
 	"github.com/DemidSergeev/gore/internal/logger"
 	"github.com/DemidSergeev/gore/internal/parser"
+	"github.com/DemidSergeev/gore/internal/viewbuilder"
 	"github.com/DemidSergeev/gore/internal/writer"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -25,7 +26,6 @@ func Execute() {
 }
 
 func init() {
-	// Debug flag
 	rootCmd.PersistentFlags().Bool("debug", false, "Enable debug logging")
 	viper.BindPFlag("debug", rootCmd.PersistentFlags().Lookup("debug"))
 
@@ -42,9 +42,8 @@ func init() {
 	viper.BindPFlag("parser.builder.system-name", rootCmd.Flags().Lookup("system-name"))
 
 	rootCmd.Flags().Int("aggregation-depth", 0, "Aggregation depth")
-	viper.BindPFlag("parser.resolver.aggregation-depth", rootCmd.Flags().Lookup("aggregation-depth"))
+	viper.BindPFlag("parser.resolver.aggregation-depth.default", rootCmd.Flags().Lookup("aggregation-depth"))
 
-	// Keep these as they were, they remain manual because they don't map 1:1 to a single struct field
 	rootCmd.Flags().String("ignore-pkgs", "", "Comma-separated ignored packages")
 	rootCmd.Flags().String("ignore-files", "", "Comma-separated ignored files")
 }
@@ -57,26 +56,31 @@ func run(cmd *cobra.Command, args []string) error {
 		logger.Log.Error("failed to load config", "error", err)
 		return err
 	}
+
 	if err = parser.LoadRegistry(cfg.Path.RegistryPath); err != nil {
 		logger.Log.Error("failed to load registry", "error", err)
 		return err
 	}
 
-	// Logic flow
-	model, err := parser.Parse(cfg.Path.ProjectDir, cfg.Parser)
+	architectureModel, err := parser.Parse(cfg.Path.ProjectDir, cfg.Parser)
 	if err != nil {
 		logger.Log.Error("failed to parse packages into model", "project_dir", cfg.Path.ProjectDir, "error", err)
 		return err
 	}
-	dslContent, err := generator.GenerateDSL(model, cfg.Generator)
+
+	views := viewbuilder.BuildViews(architectureModel, cfg.Views)
+
+	dslContent, err := generator.GenerateDSL(architectureModel, views, cfg.Generator)
 	if err != nil {
 		logger.Log.Error("failed to generate DSL", "error", err)
 		return err
 	}
+
 	err = writer.OutputDSL(cfg.Path.DSLPath, dslContent)
 	if err != nil {
 		logger.Log.Error("failed to output DSL", "dsl_path", cfg.Path.DSLPath, "error", err)
 		return err
 	}
+
 	return nil
 }

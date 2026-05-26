@@ -4,30 +4,32 @@ import (
 	"github.com/DemidSergeev/gore/internal/config"
 	"github.com/DemidSergeev/gore/internal/logger"
 	"github.com/DemidSergeev/gore/internal/model"
+	"github.com/DemidSergeev/gore/internal/viewbuilder"
 )
 
-// GenerateDSL является основной точкой входа конвейера генерации
-func GenerateDSL(m model.Model, cfg config.GeneratorConfig) (string, error) {
+// GenerateDSL является основной точкой входа конвейера генерации.
+func GenerateDSL(m model.Model, views viewbuilder.ViewSet, cfg config.GeneratorConfig) (string, error) {
 	logger.Log.Info("starting DSL generation")
+
 	p := dslPrinter{}
 
 	p.StartBlock("workspace")
 
 	p.StartBlock("model")
-	// Этап 1: Элементы иерархии
+
 	logger.Log.Debug("printing model hierarchy")
 	printModelElements(&p, m.Systems)
-	// Этап 2: Плоский список связей
+
 	logger.Log.Debug("printing relations")
 	printRelations(&p, m.Relations)
+
 	p.EndBlock() // model
 
-	// Этап 3: Представления и стили
-	logger.Log.Debug("generating views and styles")
-	printViews(&p, m)
+	logger.Log.Debug("printing views and styles")
+	printViews(&p, views)
 
 	p.EndBlock() // workspace
-	logger.Log.Info("DSL generation completed")
 
+	logger.Log.Info("DSL generation completed")
 	return p.String(), nil
 }

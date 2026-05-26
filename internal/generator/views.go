@@ -1,33 +1,60 @@
 package generator
 
-import "github.com/DemidSergeev/gore/internal/model"
+import "github.com/DemidSergeev/gore/internal/viewbuilder"
 
-// printViews генерирует стандартный набор диаграмм и стилей
-func printViews(p *dslPrinter, m model.Model) {
+// printViews генерирует секцию views на основе представлений,
+// предварительно построенных модулем viewbuilder.
+func printViews(p *dslPrinter, views viewbuilder.ViewSet) {
 	p.StartBlock("views")
 
-	// Системный контекст (C1)
-	p.StartBlock("systemContext main_system %q %q", "SystemContext", "System Context Diagram")
-	p.Line("include *")
-	p.Line("autoLayout")
-	p.EndBlock()
+	for _, view := range views.Views {
+		printView(p, view)
+	}
 
-	// Контейнеры (C2)
-	p.StartBlock("container main_system %q %q", "Containers", "Containers Diagram")
-	p.Line("include *")
-	p.Line("autoLayout")
-	p.EndBlock()
-
-	// Компоненты (C3) - для основного приложения
-	p.StartBlock("component api_app %q %q", "Components", "Component Diagram")
-	p.Line("include *")
-	// p.Line("autoLayout")
-	p.EndBlock()
-
-	// Блок стилей
 	printStyles(p)
 
 	p.Line("theme default")
+	p.EndBlock()
+}
+
+func printView(p *dslPrinter, view viewbuilder.View) {
+	switch view.Type {
+	case viewbuilder.ViewSystemContext:
+		p.StartBlock(
+			"systemContext %s %q %q",
+			view.ScopeID,
+			view.Key,
+			view.Description,
+		)
+
+	case viewbuilder.ViewContainer:
+		p.StartBlock(
+			"container %s %q %q",
+			view.ScopeID,
+			view.Key,
+			view.Description,
+		)
+
+	case viewbuilder.ViewComponent:
+		p.StartBlock(
+			"component %s %q %q",
+			view.ScopeID,
+			view.Key,
+			view.Description,
+		)
+
+	default:
+		return
+	}
+
+	for _, elementID := range view.ElementIDs {
+		p.Line("include %s", elementID)
+	}
+
+	if view.AutoLayout {
+		p.Line("autoLayout")
+	}
+
 	p.EndBlock()
 }
 
@@ -41,10 +68,6 @@ func printStyles(p *dslPrinter) {
 
 	p.StartBlock("element %q", "Database")
 	p.Line("shape Cylinder")
-	p.EndBlock()
-
-	p.StartBlock("relationship %q", "Relationship")
-	p.Line("routing Orthogonal")
 	p.EndBlock()
 
 	p.EndBlock()

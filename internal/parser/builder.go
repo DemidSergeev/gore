@@ -28,21 +28,18 @@ func buildModel(elements map[string]ResolvedElement, cfg config.BuilderConfig) m
 	}
 }
 
-// creates target software system
 func makeMainSoftwareSystem(cfg config.BuilderConfig) model.SoftwareSystem {
-	mainSystem := model.SoftwareSystem{
+	return model.SoftwareSystem{
 		Element: model.Element{
 			ID:          "main_system",
 			Name:        cfg.SystemName,
 			Description: "Target Software System",
 		},
 	}
-	return mainSystem
 }
 
-// creates target app container
 func makeAppContainer() model.Container {
-	appContainer := model.Container{
+	return model.Container{
 		Element: model.Element{
 			ID:          "api_app",
 			Name:        "Go Application",
@@ -51,18 +48,22 @@ func makeAppContainer() model.Container {
 		},
 		IsExternal: false,
 	}
-	return appContainer
 }
 
 func getElementsByLevel(elements map[string]ResolvedElement) ([]model.Component, []model.Container, []model.SoftwareSystem) {
 	var components []model.Component
 	var containers []model.Container
 	var systems []model.SoftwareSystem
+
 	for _, el := range elements {
 		tags := []string{string(el.C4Level)}
 		if el.Category != "" {
 			tags = append(tags, string(el.Category))
 		}
+		if el.IsExternal {
+			tags = append(tags, "External")
+		}
+
 		element := model.Element{
 			ID:          el.ID,
 			Name:        el.Name,
@@ -70,24 +71,28 @@ func getElementsByLevel(elements map[string]ResolvedElement) ([]model.Component,
 			Technology:  el.Technology,
 			Tags:        tags,
 		}
+
 		switch el.C4Level {
 		case LevelComponent:
 			logger.Log.Debug("new C4 component", "name", el.Name, "description", el.Description)
 			components = append(components, model.Component{
-				Element:    element,
-				Properties: el.Properties,
+				Element:        element,
+				Properties:     el.Properties,
+				SourcePackages: el.SourcePackages,
 			})
+
 		case LevelContainer:
 			logger.Log.Debug("new C4 container", "name", el.Name, "description", el.Description)
 			containers = append(containers, model.Container{
 				Element:    element,
-				IsExternal: true,
+				IsExternal: el.IsExternal,
 			})
+
 		case LevelSoftwareSystem:
 			logger.Log.Debug("new C4 software system", "name", el.Name, "description", el.Description)
 			systems = append(systems, model.SoftwareSystem{
 				Element:    element,
-				IsExternal: true,
+				IsExternal: el.IsExternal,
 			})
 		}
 	}
@@ -105,57 +110,71 @@ func getElementsByLevel(elements map[string]ResolvedElement) ([]model.Component,
 	return components, containers, systems
 }
 
-// buildRelations constructs a list of unique C4 relations by mapping Go package imports
-// to resolved element IDs. It filters out self-loops caused by package aggregation.
-func buildRelations(analysisResults map[string]PkgAnalysis, pkgToID map[string]string) []model.Relation {
-	var relations []model.Relation
+type relationAccumulator struct {
+	fromID   string
+	toID     string
+	kind     model.RelationKind
+	evidence []model.RelationEvidence
+}
 
-	// relationCheck prevents duplicate arrows between the same C4 elements.
-	// This is common when multiple packages in an aggregated component
-	// depend on the same external system or another component.
-	relationCheck := make(map[string]bool)
+func buildRelations(
+	analysisResults map[string]PkgAnalysis,
+	pkgToID map[string]string,
+	elements map[string]ResolvedElement,
+) []model.Relation {
+	accumulators := make(map[string]*relationAccumulator)
 
-	// Iterate through all analyzed internal packages.
 	for pkgPath, analysis := range analysisResults {
-
-		// Map the source package path to its C4 Element ID.
 		fromID, ok := pkgToID[pkgPath]
 		if !ok {
 			continue
 		}
 
-		// Check only active imports identified during the AST analysis phase.
-		for _, impPath := range analysis.ActiveImports {
-
-			// Map the imported package path to its C4 Element ID.
-			toID, ok := pkgToID[impPath]
+		for _, dep := range analysis.Dependencies {
+			toID, ok := pkgToID[dep.ImportPath]
 			if !ok {
 				continue
 			}
 
-			// Aggregation Rule: If both packages are collapsed into the same
-			// C4 element, we do not draw a relationship arrow (internal dependency).
 			if fromID == toID {
-				logger.Log.Debug("skipping internal dependency (self-loop)", "element", fromID)
+				// logger.Log.Debug("skipping internal dependency (self-loop)", "element", fromID)
 				continue
 			}
 
-			// Uniqueness Rule: Only one arrow between any two elements.
 			relKey := fromID + "->" + toID
-			if !relationCheck[relKey] {
-				relations = append(relations, model.Relation{
-					FromID:      fromID,
-					ToID:        toID,
-					Description: "Uses",
-					Technology:  "Go",
-				})
-				relationCheck[relKey] = true
+			acc, exists := accumulators[relKey]
+			if !exists {
+				acc = &relationAccumulator{
+					fromID: fromID,
+					toID:   toID,
+					kind:   classifyRelation(analysis, dep, pkgToID, elements),
+				}
+				accumulators[relKey] = acc
 			}
+
+			acc.evidence = append(acc.evidence, model.RelationEvidence{
+				FromPackage: pkgPath,
+				ToPackage:   dep.ImportPath,
+				UsageKind:   dep.UsageKind,
+				Count:       dep.Count,
+			})
 		}
 	}
 
-	// Sort relations by FromID, then ToID to ensure the generated Structurizr DSL
-	// is deterministic and stable for version control (Git).
+	relations := make([]model.Relation, 0, len(accumulators))
+	for _, acc := range accumulators {
+		relations = append(relations, model.Relation{
+			ID:          model.Sanitize(acc.fromID + "__to__" + acc.toID),
+			FromID:      acc.fromID,
+			ToID:        acc.toID,
+			Kind:        acc.kind,
+			Description: relationDescription(acc.kind),
+			Technology:  "Go",
+			Weight:      calculateRelationWeight(acc.evidence),
+			Evidence:    acc.evidence,
+		})
+	}
+
 	slices.SortStableFunc(relations, func(a, b model.Relation) int {
 		if res := strings.Compare(a.FromID, b.FromID); res != 0 {
 			return res
@@ -165,4 +184,68 @@ func buildRelations(analysisResults map[string]PkgAnalysis, pkgToID map[string]s
 
 	logger.Log.Debug("created C4 relations", "count", len(relations))
 	return relations
+}
+
+func classifyRelation(
+	analysis PkgAnalysis,
+	dep PkgDependency,
+	pkgToID map[string]string,
+	elements map[string]ResolvedElement,
+) model.RelationKind {
+	toID, ok := pkgToID[dep.ImportPath]
+	if ok {
+		if target, exists := elements[toID]; exists && target.IsExternal {
+			return model.RelationExternal
+		}
+	}
+
+	if isSupportDependency(dep.ImportPath) {
+		return model.RelationSupport
+	}
+
+	if analysis.IsCommand {
+		return model.RelationEntrypoint
+	}
+
+	return model.RelationInternal
+}
+
+func calculateRelationWeight(evidence []model.RelationEvidence) int {
+	return len(evidence)
+}
+
+func relationDescription(kind model.RelationKind) string {
+	switch kind {
+	case model.RelationEntrypoint:
+		return "Starts"
+	case model.RelationExternal:
+		return "Uses"
+	case model.RelationSupport:
+		return "Uses support package"
+	default:
+		return "Uses"
+	}
+}
+
+func isSupportDependency(path string) bool {
+	supportParts := []string{
+		"/config",
+		"/configs",
+		"/options",
+		"/metrics",
+		"/util",
+		"/utils",
+		"/log",
+		"/logging",
+		"/feature",
+		"/features",
+	}
+
+	for _, part := range supportParts {
+		if strings.Contains(path, part) {
+			return true
+		}
+	}
+
+	return false
 }

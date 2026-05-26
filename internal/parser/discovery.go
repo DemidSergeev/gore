@@ -10,7 +10,16 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-func discoverPkgs(dir string, cfg config.DiscoverConfig) ([]*packages.Package, error) {
+type DiscoveredPackage struct {
+	Package      *packages.Package
+	PkgPath      string
+	Name         string
+	GoFiles      []string
+	IsMainModule bool
+	IsCommand    bool
+}
+
+func discoverPkgs(dir string, cfg config.DiscoverConfig) ([]DiscoveredPackage, error) {
 	pkgs, err := loadPkgs(dir)
 	if err != nil {
 		return nil, fmt.Errorf("failed to discover packages in %q: %w", dir, err)
@@ -20,7 +29,35 @@ func discoverPkgs(dir string, cfg config.DiscoverConfig) ([]*packages.Package, e
 	filteredPkgs := filterPkgs(pkgs, cfg.IgnoredPkgPatterns, cfg.IgnoredFilePatterns)
 	logger.Log.Info("package discovery completed", "remaining_count", len(filteredPkgs))
 
-	return filteredPkgs, nil
+	discovered := make([]DiscoveredPackage, 0, len(filteredPkgs))
+	for _, pkg := range filteredPkgs {
+		discovered = append(discovered, makeDiscoveredPackage(pkg))
+	}
+
+	return discovered, nil
+}
+
+func makeDiscoveredPackage(pkg *packages.Package) DiscoveredPackage {
+	isMainModule := false
+	if pkg.Module != nil {
+		isMainModule = pkg.Module.Main
+	}
+
+	return DiscoveredPackage{
+		Package:      pkg,
+		PkgPath:      pkg.PkgPath,
+		Name:         pkg.Name,
+		GoFiles:      pkg.GoFiles,
+		IsMainModule: isMainModule,
+		IsCommand:    isCommandPackage(pkg),
+	}
+}
+
+func isCommandPackage(pkg *packages.Package) bool {
+	if pkg.Name == "main" {
+		return true
+	}
+	return false
 }
 
 func loadPkgs(dir string) ([]*packages.Package, error) {

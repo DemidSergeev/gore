@@ -5,64 +5,85 @@ import (
 	"strings"
 
 	"github.com/DemidSergeev/gore/internal/logger"
+	"github.com/DemidSergeev/gore/internal/model"
 	"golang.org/x/tools/go/packages"
 )
 
 type PkgAnalysis struct {
-	ActiveImports []string
-	Doc           string
-	IsMain        bool
+	PkgPath      string
+	Name         string
+	Doc          string
+	IsMainModule bool
+	IsCommand    bool
+	Dependencies []PkgDependency
 }
 
-func analyzePkgs(pkgs []*packages.Package) map[string]PkgAnalysis {
-	logger.Log.Info("starting package analysis", "count", len(pkgs))
-	analysisResults := make(map[string]PkgAnalysis)
+type PkgDependency struct {
+	ImportPath string
+	UsageKind  model.UsageKind
+	FilePath   string
+	Count      int
+}
 
+func analyzePkgs(pkgs []DiscoveredPackage) map[string]PkgAnalysis {
+	logger.Log.Info("starting package analysis", "count", len(pkgs))
+
+	analysisResults := make(map[string]PkgAnalysis, len(pkgs))
 	for _, pkg := range pkgs {
 		analysisResults[pkg.PkgPath] = analyzePkg(pkg)
 	}
+
 	return analysisResults
 }
 
-func analyzePkg(pkg *packages.Package) PkgAnalysis {
-	IsMain := false
-	if pkg.Module != nil {
-		IsMain = pkg.Module.Main
+func analyzePkg(pkg DiscoveredPackage) PkgAnalysis {
+	return PkgAnalysis{
+		PkgPath:      pkg.PkgPath,
+		Name:         pkg.Name,
+		Doc:          extractPackageDoc(pkg.Package),
+		IsMainModule: pkg.IsMainModule,
+		IsCommand:    pkg.IsCommand,
+		Dependencies: extractDependencies(pkg),
 	}
-	analysisResult := PkgAnalysis{
-		ActiveImports: getActiveImports(pkg),
-		Doc:           extractPackageDoc(pkg),
-		IsMain:        IsMain,
-	}
-	return analysisResult
 }
 
-// getActiveImports анализирует файлы пакета и возвращает список путей импорта,
-// которые используются активно (вызовы, инициализация).
-func getActiveImports(pkg *packages.Package) []string {
-	var active []string
+func extractDependencies(pkg DiscoveredPackage) []PkgDependency {
+	var dependencies []PkgDependency
 
-	for _, file := range pkg.Syntax {
-		// Для каждого импорта в этом файле проверяем активность
+	for i, file := range pkg.Package.Syntax {
+		filePath := ""
+		if i < len(pkg.Package.GoFiles) {
+			filePath = pkg.Package.GoFiles[i]
+		}
+
 		for _, imp := range file.Imports {
 			impPath := strings.Trim(imp.Path.Value, "\"")
 
-			// Если это внешняя зависимость из реестра — проверяем её
+			usageKind, count := detectDependencyUsage(file, impPath)
+
 			if _, isExternal := findDependency(impPath); isExternal {
-				if isActiveDependency(file, impPath) {
-					logger.Log.Debug("found active dependency", "pkg", pkg.Name, "dependency", impPath)
-					active = append(active, impPath)
+				if count == 0 {
+					continue
 				}
-			} else {
-				// Для всех остальных (внутренних) считаем активными по умолчанию
-				active = append(active, impPath)
 			}
+
+			if count == 0 {
+				usageKind = model.UsageImportOnly
+				count = 1
+			}
+
+			dependencies = append(dependencies, PkgDependency{
+				ImportPath: impPath,
+				UsageKind:  usageKind,
+				FilePath:   filePath,
+				Count:      count,
+			})
 		}
 	}
-	return active
+
+	return dependencies
 }
 
-// extractPackageDoc retrieves the package-level documentation comment from the source files.
 func extractPackageDoc(pkg *packages.Package) string {
 	for _, file := range pkg.Syntax {
 		if file.Doc != nil {
@@ -76,42 +97,54 @@ func extractPackageDoc(pkg *packages.Package) string {
 	return ""
 }
 
-// isActiveDependency проверяет, используется ли пакет "активно" (вызовы или создание структур)
-func isActiveDependency(f *ast.File, impPath string) bool {
-	// 1. Находим локальный алиас пакета в этом файле
+func detectDependencyUsage(f *ast.File, impPath string) (model.UsageKind, int) {
 	alias := getPackageAlias(f, impPath)
 	if alias == "" {
-		return false
+		return model.UsageImportOnly, 0
 	}
 
-	isActive := false
+	usageKind := model.UsageImportOnly
+	count := 0
 
-	// 2. Инспектируем дерево на наличие вызовов или инициализаций
 	ast.Inspect(f, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.CallExpr:
-			// Проверяем вызовы: alias.Method()
-			if sel, ok := x.Fun.(*ast.SelectorExpr); ok {
-				if ident, ok := sel.X.(*ast.Ident); ok && ident.Name == alias {
-					logger.Log.Debug("usage found via function call", "pkg", f.Name.Name, "dependency", impPath)
-					isActive = true
-					return false
+			if isSelectorOfAlias(x.Fun, alias) {
+				count++
+				usageKind = model.UsageFunctionCall
+			}
+
+		case *ast.CompositeLit:
+			if isSelectorOfAlias(x.Type, alias) {
+				count++
+				if usageKind != model.UsageFunctionCall {
+					usageKind = model.UsageCompositeLit
 				}
 			}
-		case *ast.CompositeLit:
-			// Проверяем создание структур: alias.Struct{...}
-			if sel, ok := x.Type.(*ast.SelectorExpr); ok {
-				if ident, ok := sel.X.(*ast.Ident); ok && ident.Name == alias {
-					logger.Log.Debug("usage found via struct initialization", "pkg", f.Name.Name, "dependency", impPath)
-					isActive = true
-					return false
+
+		case *ast.SelectorExpr:
+			if ident, ok := x.X.(*ast.Ident); ok && ident.Name == alias {
+				count++
+				if usageKind == model.UsageImportOnly {
+					usageKind = model.UsageTypeReference
 				}
 			}
 		}
+
 		return true
 	})
 
-	return isActive
+	return usageKind, count
+}
+
+func isSelectorOfAlias(expr ast.Expr, alias string) bool {
+	sel, ok := expr.(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+
+	ident, ok := sel.X.(*ast.Ident)
+	return ok && ident.Name == alias
 }
 
 func getPackageAlias(f *ast.File, pkgPath string) string {
@@ -122,7 +155,6 @@ func getPackageAlias(f *ast.File, pkgPath string) string {
 			if imp.Name != nil {
 				alias = imp.Name.Name
 			} else {
-				// Стандартный алиас — последняя часть пути (net/http -> http)
 				parts := strings.Split(path, "/")
 				alias = parts[len(parts)-1]
 			}

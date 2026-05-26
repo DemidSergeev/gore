@@ -12,6 +12,7 @@ import (
 type Config struct {
 	Path      PathConfig      `mapstructure:"path"`
 	Parser    ParserConfig    `mapstructure:"parser"`
+	Views     ViewConfig      `mapstructure:"views"`
 	Generator GeneratorConfig `mapstructure:"generator"`
 }
 
@@ -28,6 +29,42 @@ type ParserConfig struct {
 	Builder  BuilderConfig  `mapstructure:"builder"`
 }
 
+type ViewConfig struct {
+	SystemContext SystemContextViewConfig `mapstructure:"system-context"`
+	Container     ContainerViewConfig     `mapstructure:"container"`
+	Component     ComponentViewConfig     `mapstructure:"component"`
+}
+
+type SystemContextViewConfig struct {
+	Key         string `mapstructure:"key"`
+	Title       string `mapstructure:"title"`
+	Description string `mapstructure:"description"`
+	ScopeID     string `mapstructure:"scope-id"`
+}
+
+type ContainerViewConfig struct {
+	Key         string `mapstructure:"key"`
+	Title       string `mapstructure:"title"`
+	Description string `mapstructure:"description"`
+	ScopeID     string `mapstructure:"scope-id"`
+}
+
+type ComponentViewConfig struct {
+	KeyPrefix           string `mapstructure:"key-prefix"`
+	OverviewKey         string `mapstructure:"overview-key"`
+	OverviewTitle       string `mapstructure:"overview-title"`
+	OverviewDescription string `mapstructure:"overview-description"`
+	FocusedDescription  string `mapstructure:"focused-description"`
+	ScopeID             string `mapstructure:"scope-id"`
+
+	MaxElements       int      `mapstructure:"max-elements"`
+	MaxRelations      int      `mapstructure:"max-relations"`
+	MinRelationWeight int      `mapstructure:"min-relation-weight"`
+	FocusViewCount    int      `mapstructure:"focus-view-count"`
+	Roots             []string `mapstructure:"roots"`
+	HideRelationKinds []string `mapstructure:"hide-relation-kinds"`
+}
+
 type GeneratorConfig struct{}
 
 type DiscoverConfig struct {
@@ -38,8 +75,9 @@ type DiscoverConfig struct {
 type AnalyzerConfig struct{}
 
 type ResolverConfig struct {
-	AggregationDepthMap map[string]int `mapstructure:"aggregation-depth"`
-	NameDepth           int            `mapstructure:"name-depth"`
+	AggregationDepthMap  map[string]int `mapstructure:"aggregation-depth"`
+	NameDepth            int            `mapstructure:"name-depth"`
+	MaxDescriptionLength int            `mapstructure:"max-description-length"`
 }
 
 type BuilderConfig struct {
@@ -63,10 +101,40 @@ func DefaultConfig() *Config {
 				AggregationDepthMap: map[string]int{
 					"default": 0,
 				},
-				NameDepth: 1,
+				NameDepth:            2,
+				MaxDescriptionLength: 160,
 			},
 			Builder: BuilderConfig{
 				SystemName: "Software System",
+			},
+		},
+		Views: ViewConfig{
+			SystemContext: SystemContextViewConfig{
+				Key:         "SystemContext",
+				Title:       "System Context",
+				Description: "System context view",
+				ScopeID:     "main_system",
+			},
+			Container: ContainerViewConfig{
+				Key:         "Containers",
+				Title:       "Containers",
+				Description: "Container view",
+				ScopeID:     "main_system",
+			},
+			Component: ComponentViewConfig{
+				KeyPrefix:           "focused",
+				OverviewKey:         "ComponentsOverview",
+				OverviewTitle:       "Components Overview",
+				OverviewDescription: "Overview component view",
+				FocusedDescription:  "Focused component view",
+				ScopeID:             "api_app",
+
+				MaxElements:       15,
+				MaxRelations:      30,
+				MinRelationWeight: 1,
+				FocusViewCount:    3,
+				Roots:             []string{},
+				HideRelationKinds: []string{"support"},
 			},
 		},
 		Generator: GeneratorConfig{},
@@ -81,7 +149,6 @@ func LoadConfig(path string) (*Config, error) {
 	viper.SetEnvPrefix("GORE")
 	viper.AutomaticEnv()
 
-	// Attempt to read the config file
 	if err := viper.ReadInConfig(); err != nil {
 		var configFileNotFound viper.ConfigFileNotFoundError
 		if errors.As(err, &configFileNotFound) {
@@ -93,12 +160,10 @@ func LoadConfig(path string) (*Config, error) {
 
 	logger.Log.Info("loaded configuration file", "config_file", viper.ConfigFileUsed())
 
-	// Unmarshal merges everything (Defaults + File + Env + Flags) into the struct
 	if err := viper.Unmarshal(cfg); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
 	}
 
-	// Manual override for slice-based flags that aren't natively handled by Unmarshal
 	if ignPkgs := viper.GetString("ignore-pkgs"); ignPkgs != "" {
 		cfg.Parser.Discover.IgnoredPkgPatterns = strings.Split(ignPkgs, ",")
 	}
@@ -110,6 +175,7 @@ func LoadConfig(path string) (*Config, error) {
 		"final configuration",
 		"path", cfg.Path,
 		"parser", cfg.Parser,
+		"views", cfg.Views,
 		"generator", cfg.Generator,
 	)
 

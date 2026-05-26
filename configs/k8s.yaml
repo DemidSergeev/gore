@@ -6,7 +6,7 @@ path:
 # Analysis settings
 parser:
   discover:
-    # Use single quotes (e.g. 'test') for regex patterns to avoid double escaping.
+    # Use single quotes for regex patterns to avoid double escaping.
     ignored-pkg-patterns:
       - 'test'
       - 'errors'
@@ -35,16 +35,50 @@ parser:
       - 'kubemark'
       - 'fieldpath'
       - 'gotemplate'
+
     ignored-file-patterns:
       - '.*_test\.go$'
+
   resolver:
     aggregation-depth:
       default: 4
       cmd: 5
       pkg: 4
     name-depth: 2
+    max-description-length: 160
+
   builder:
     system-name: "Kubernetes"
 
-# Generator settings (reserved for future use)
+# View construction settings
+views:
+  component:
+    # Maximum number of elements included in a component view.
+    max-elements: 15
+
+    # Maximum number of relations included in a component view.
+    max-relations: 30
+
+    # Relations with lower weight are excluded from component views.
+    min-relation-weight: 2
+
+    # Used when roots are not specified or some specified roots are not found.
+    focus-view-count: 4
+
+    # C4 element IDs after sanitization and aggregation, not raw Go package paths.
+    # With aggregation-depth cmd: 5 and pkg: 4 these IDs should correspond to
+    # aggregated component IDs produced by resolver.
+    roots:
+      - 'k8s_io_kubernetes_cmd_kubelet'
+      - 'k8s_io_kubernetes_cmd_kube-scheduler'
+      - 'k8s_io_kubernetes_cmd_kube-controller-manager'
+      - 'k8s_io_kubernetes_pkg_kubelet'
+      - 'k8s_io_kubernetes_pkg_scheduler'
+      - 'k8s_io_kubernetes_pkg_controller'
+
+    # Hide low-level technical relations from component views.
+    hide-relation-kinds:
+      - 'support'
+
+# Generator settings
 generator: {}
