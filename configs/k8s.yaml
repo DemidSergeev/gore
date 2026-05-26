@@ -1,0 +1,50 @@
+# Path configuration
+path:
+  project-dir: "../kubernetes"
+  dsl-path: "/home/demid/structurizr/5-kubernetes/workspace.dsl"
+
+# Analysis settings
+parser:
+  discover:
+    # Use single quotes (e.g. 'test') for regex patterns to avoid double escaping.
+    ignored-pkg-patterns:
+      - 'test'
+      - 'errors'
+      - 'log'
+      - 'mock'
+      - 'hack'
+      - 'build'
+      - 'gen'
+      - 'util'
+      - 'docs'
+      - 'names'
+      - 'routes'
+      - 'dependency'
+      - 'import'
+      - 'forked'
+      - 'plugin'
+      - 'api'
+      - 'printers'
+      - 'client'
+      - 'probe'
+      - 'convert'
+      - 'features'
+      - 'controlplane'
+      - 'clicheck'
+      - 'prune-junit-xml'
+      - 'kubemark'
+      - 'fieldpath'
+      - 'gotemplate'
+    ignored-file-patterns:
+      - '.*_test\.go$'
+  resolver:
+    aggregation-depth:
+      default: 4
+      cmd: 5
+      pkg: 4
+    name-depth: 2
+  builder:
+    system-name: "Kubernetes"
+
+# Generator settings (reserved for future use)
+generator: {}

@@ -21,7 +21,7 @@ func printViews(p *dslPrinter, m model.Model) {
 	// Компоненты (C3) - для основного приложения
 	p.StartBlock("component api_app %q %q", "Components", "Component Diagram")
 	p.Line("include *")
-	p.Line("autoLayout")
+	// p.Line("autoLayout")
 	p.EndBlock()
 
 	// Блок стилей
@@ -41,6 +41,10 @@ func printStyles(p *dslPrinter) {
 
 	p.StartBlock("element %q", "Database")
 	p.Line("shape Cylinder")
+	p.EndBlock()
+
+	p.StartBlock("relationship %q", "Relationship")
+	p.Line("routing Orthogonal")
 	p.EndBlock()
 
 	p.EndBlock()

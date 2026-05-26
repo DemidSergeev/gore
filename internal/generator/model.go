@@ -10,12 +10,18 @@ import (
 // printModelElements обходит системы и их внутренности
 func printModelElements(p *dslPrinter, systems []model.SoftwareSystem) {
 	for _, sys := range systems {
+		tags := sys.Tags
+		if sys.IsExternal {
+			tags = append(tags, "External")
+		}
+		tagsStr := strings.Join(tags, ",")
+
 		if len(sys.Containers) == 0 {
-			p.Line("%s = softwareSystem %q %q %q", sys.ID, sys.Name, sys.Description, sys.Technology)
+			p.Line("%s = softwareSystem %q %q %q", sys.ID, sys.Name, sys.Description, tagsStr)
 			continue
 		}
 
-		p.StartBlock("%s = softwareSystem %q %q %q", sys.ID, sys.Name, sys.Description, sys.Technology)
+		p.StartBlock("%s = softwareSystem %q %q %q", sys.ID, sys.Name, sys.Description, tagsStr)
 		for _, cont := range sys.Containers {
 			printContainer(p, cont)
 		}
@@ -58,9 +64,11 @@ func printComponent(p *dslPrinter, comp model.Component) {
 	}
 	sort.Strings(keys)
 
+	p.Line("\"Aggregated packages\" \"%d\"", len(comp.Properties))
 	for _, k := range keys {
 		p.Line("%q %q", k, comp.Properties[k])
 	}
+
 	p.EndBlock() // properties
 
 	p.EndBlock() // component
@@ -72,6 +80,6 @@ func printRelations(p *dslPrinter, relations []model.Relation) {
 	}
 	p.Line("") // Пустая строка перед связями для красоты
 	for _, rel := range relations {
-		p.Line("%s -> %s %q %q", rel.FromID, rel.ToID, rel.Description, rel.Technology)
+		p.Line("%s -> %s %q %q %q", rel.FromID, rel.ToID, rel.Description, rel.Technology, "Relationship")
 	}
 }

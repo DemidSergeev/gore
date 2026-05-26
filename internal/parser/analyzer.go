@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"strings"
 
+	"github.com/DemidSergeev/gore/internal/logger"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -14,7 +15,7 @@ type PkgAnalysis struct {
 }
 
 func analyzePkgs(pkgs []*packages.Package) map[string]PkgAnalysis {
-	logger.Log.Info("Starting package analysis", "count", len(pkgs))
+	logger.Log.Info("starting package analysis", "count", len(pkgs))
 	analysisResults := make(map[string]PkgAnalysis)
 
 	for _, pkg := range pkgs {
@@ -46,17 +47,14 @@ func getActiveImports(pkg *packages.Package) []string {
 		for _, imp := range file.Imports {
 			impPath := strings.Trim(imp.Path.Value, "\"")
 
-			// Если это внутренняя зависимость нашего модуля — она всегда активна
-			// (или мы можем применить тот же анализ, если хотим супер-чистую схему)
-
 			// Если это внешняя зависимость из реестра — проверяем её
 			if _, isExternal := findDependency(impPath); isExternal {
 				if isActiveDependency(file, impPath) {
+					logger.Log.Debug("found active dependency", "pkg", pkg.Name, "dependency", impPath)
 					active = append(active, impPath)
 				}
 			} else {
 				// Для всех остальных (внутренних) считаем активными по умолчанию
-				// (или добавьте вашу логику фильтрации)
 				active = append(active, impPath)
 			}
 		}
@@ -79,9 +77,9 @@ func extractPackageDoc(pkg *packages.Package) string {
 }
 
 // isActiveDependency проверяет, используется ли пакет "активно" (вызовы или создание структур)
-func isActiveDependency(f *ast.File, pkgPath string) bool {
+func isActiveDependency(f *ast.File, impPath string) bool {
 	// 1. Находим локальный алиас пакета в этом файле
-	alias := getPackageAlias(f, pkgPath)
+	alias := getPackageAlias(f, impPath)
 	if alias == "" {
 		return false
 	}
@@ -95,6 +93,7 @@ func isActiveDependency(f *ast.File, pkgPath string) bool {
 			// Проверяем вызовы: alias.Method()
 			if sel, ok := x.Fun.(*ast.SelectorExpr); ok {
 				if ident, ok := sel.X.(*ast.Ident); ok && ident.Name == alias {
+					logger.Log.Debug("usage found via function call", "pkg", f.Name.Name, "dependency", impPath)
 					isActive = true
 					return false
 				}
@@ -103,6 +102,7 @@ func isActiveDependency(f *ast.File, pkgPath string) bool {
 			// Проверяем создание структур: alias.Struct{...}
 			if sel, ok := x.Type.(*ast.SelectorExpr); ok {
 				if ident, ok := sel.X.(*ast.Ident); ok && ident.Name == alias {
+					logger.Log.Debug("usage found via struct initialization", "pkg", f.Name.Name, "dependency", impPath)
 					isActive = true
 					return false
 				}

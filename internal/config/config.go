@@ -38,7 +38,8 @@ type DiscoverConfig struct {
 type AnalyzerConfig struct{}
 
 type ResolverConfig struct {
-	AggregationDepth int `mapstructure:"aggregation-depth"`
+	AggregationDepthMap map[string]int `mapstructure:"aggregation-depth"`
+	NameDepth           int            `mapstructure:"name-depth"`
 }
 
 type BuilderConfig struct {
@@ -59,7 +60,10 @@ func DefaultConfig() *Config {
 			},
 			Analyzer: AnalyzerConfig{},
 			Resolver: ResolverConfig{
-				AggregationDepth: 0,
+				AggregationDepthMap: map[string]int{
+					"default": 0,
+				},
+				NameDepth: 1,
 			},
 			Builder: BuilderConfig{
 				SystemName: "Software System",

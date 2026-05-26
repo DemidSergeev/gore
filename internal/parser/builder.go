@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/DemidSergeev/gore/internal/config"
+	"github.com/DemidSergeev/gore/internal/logger"
 	"github.com/DemidSergeev/gore/internal/model"
 )
 
@@ -71,18 +72,22 @@ func getElementsByLevel(elements map[string]ResolvedElement) ([]model.Component,
 		}
 		switch el.C4Level {
 		case LevelComponent:
+			logger.Log.Debug("new C4 component", "name", el.Name, "description", el.Description)
 			components = append(components, model.Component{
 				Element:    element,
 				Properties: el.Properties,
 			})
 		case LevelContainer:
+			logger.Log.Debug("new C4 container", "name", el.Name, "description", el.Description)
 			containers = append(containers, model.Container{
 				Element:    element,
 				IsExternal: true,
 			})
 		case LevelSoftwareSystem:
+			logger.Log.Debug("new C4 software system", "name", el.Name, "description", el.Description)
 			systems = append(systems, model.SoftwareSystem{
-				Element: element,
+				Element:    element,
+				IsExternal: true,
 			})
 		}
 	}
@@ -131,6 +136,7 @@ func buildRelations(analysisResults map[string]PkgAnalysis, pkgToID map[string]s
 			// Aggregation Rule: If both packages are collapsed into the same
 			// C4 element, we do not draw a relationship arrow (internal dependency).
 			if fromID == toID {
+				logger.Log.Debug("skipping internal dependency (self-loop)", "element", fromID)
 				continue
 			}
 
@@ -141,7 +147,7 @@ func buildRelations(analysisResults map[string]PkgAnalysis, pkgToID map[string]s
 					FromID:      fromID,
 					ToID:        toID,
 					Description: "Uses",
-					Technology:  "Code",
+					Technology:  "Go",
 				})
 				relationCheck[relKey] = true
 			}
@@ -157,5 +163,6 @@ func buildRelations(analysisResults map[string]PkgAnalysis, pkgToID map[string]s
 		return strings.Compare(a.ToID, b.ToID)
 	})
 
+	logger.Log.Debug("created C4 relations", "count", len(relations))
 	return relations
 }

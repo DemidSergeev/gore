@@ -19,6 +19,7 @@ type Model struct {
 type SoftwareSystem struct {
 	Element
 	Containers []Container
+	IsExternal bool
 }
 
 type Container struct {

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/DemidSergeev/gore/internal/config"
+	"github.com/DemidSergeev/gore/internal/logger"
 	"github.com/DemidSergeev/gore/internal/model"
 )
 
@@ -46,7 +47,7 @@ func resolveElements(analysisResult map[string]PkgAnalysis, cfg config.ResolverC
 }
 
 func buildInternalElement(pkgPath string, analysis PkgAnalysis, elements map[string]ResolvedElement, cfg config.ResolverConfig) string {
-	aggrPath := getAggregatedPath(pkgPath, cfg.AggregationDepth)
+	aggrPath := getAggregatedPath(pkgPath, cfg.AggregationDepthMap)
 	isAggregated := aggrPath != pkgPath
 
 	id := model.Sanitize(aggrPath)
@@ -54,7 +55,7 @@ func buildInternalElement(pkgPath string, analysis PkgAnalysis, elements map[str
 	if el, exists := elements[id]; exists {
 		element = el
 	} else {
-		element = makeComponent(id, analysis.Doc, isAggregated)
+		element = makeComponent(id, analysis.Doc, isAggregated, cfg.NameDepth)
 	}
 
 	updateProperties(model.Sanitize(pkgPath), analysis.Doc, &element)
@@ -69,6 +70,13 @@ func buildExternalElement(impPath string, meta DependencyMetadata, elements map[
 		return id
 	}
 
+	logger.Log.Debug(
+		"creating external element",
+		"pkg", impPath,
+		"c4_level", meta.Level,
+		"name", meta.Name,
+		"description", string(meta.Category),
+	)
 	element := ResolvedElement{
 		ID:          id,
 		C4Level:     meta.Level,
@@ -83,12 +91,24 @@ func buildExternalElement(impPath string, meta DependencyMetadata, elements map[
 	return id
 }
 
-func makeComponent(pkgPath string, doc string, isAggregated bool) ResolvedElement {
+func makeComponent(pkgPath string, doc string, isAggregated bool, nameDepth int) ResolvedElement {
+	name := deriveName(pkgPath, nameDepth)
+	description := getDescription(pkgPath, doc, isAggregated)
+
+	logger.Log.Debug(
+		"creating internal component",
+		"pkg", pkgPath,
+		"c4_level", LevelComponent,
+		"name", name,
+		"description", description,
+		"is_aggregated", isAggregated,
+	)
+
 	return ResolvedElement{
 		ID:           pkgPath,
 		C4Level:      LevelComponent,
-		Name:         deriveName(pkgPath, 1),
-		Description:  getDescription(pkgPath, doc, isAggregated),
+		Name:         name,
+		Description:  description,
 		Technology:   "",
 		Properties:   make(map[string]string),
 		IsAggregated: isAggregated,
@@ -116,7 +136,23 @@ func updateProperties(pkgPath string, doc string, element *ResolvedElement) {
 }
 
 // getAggregatedPath returns aggregated path of the package.
-func getAggregatedPath(pkgPath string, aggregationDepth int) string {
+func getAggregatedPath(pkgPath string, aggregationDepthMap map[string]int) string {
+	for str, aggregationDepth := range aggregationDepthMap {
+		if strings.Contains(pkgPath, str) {
+			logger.Log.Debug("matched", "pkg", pkgPath, "str", str, "aggr", aggregationDepth)
+			if aggregationDepth == 0 {
+				return pkgPath
+			}
+
+			parts := strings.Split(pkgPath, "/")
+			if len(parts) > aggregationDepth {
+				return strings.Join(parts[:aggregationDepth], "/")
+			}
+			return pkgPath
+		}
+	}
+
+	aggregationDepth := aggregationDepthMap["default"]
 	if aggregationDepth == 0 {
 		return pkgPath
 	}
