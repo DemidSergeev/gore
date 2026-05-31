@@ -15,9 +15,32 @@ parser:
     ignored-file-patterns:
       - '.*_test\.go$'
   resolver:
-    aggregation-depth: 5
+    aggregation-depth:
+      default: 5
+      cmd: 5
+      pkg: 5
+    name-depth: 2
   builder:
     system-name: "Software System"
+
+# View construction settings
+views:
+  component:
+    # Maximum number of elements included in a component view.
+    max-elements: 15
+
+    # Maximum number of relations included in a component view.
+    max-relations: 30
+
+    # Relations with lower weight are excluded from component views.
+    min-relation-weight: 1
+
+    # Used when roots are not specified or some specified roots are not found.
+    focus-view-count: 3
+
+    # Hide low-level technical relations from component views.
+    hide-relation-kinds:
+      - 'support'
 
 # Generator settings (reserved for future use)
 generator: {}

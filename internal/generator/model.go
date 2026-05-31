@@ -13,11 +13,11 @@ const maxPrintedProperties = 20
 func printModelElements(p *dslPrinter, systems []model.SoftwareSystem) {
 	for _, sys := range systems {
 		if len(sys.Containers) == 0 {
-			p.Line("%s = softwareSystem %q %q %q", sys.ID, sys.Name, sys.Description, sys.Technology)
+			p.Line("%s = softwareSystem %q %q %q", sys.ID, sys.Name, sys.Description, "External")
 			continue
 		}
 
-		p.StartBlock("%s = softwareSystem %q %q %q", sys.ID, sys.Name, sys.Description, sys.Technology)
+		p.StartBlock("%s = softwareSystem %q %q", sys.ID, sys.Name, sys.Description)
 
 		for _, cont := range sys.Containers {
 			printContainer(p, cont)

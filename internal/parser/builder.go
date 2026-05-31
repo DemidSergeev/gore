@@ -182,7 +182,7 @@ func buildRelations(
 		return strings.Compare(a.ToID, b.ToID)
 	})
 
-	logger.Log.Debug("created C4 relations", "count", len(relations))
+	logger.Log.Info("created C4 relations", "count", len(relations))
 	return relations
 }
 

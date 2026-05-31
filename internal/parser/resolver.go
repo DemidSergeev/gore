@@ -28,25 +28,33 @@ type ResolveResult struct {
 }
 
 func resolveElements(analysisResult map[string]PkgAnalysis, cfg config.ResolverConfig) ResolveResult {
+	logger.Log.Info("starting elements resolving")
+
 	res := ResolveResult{
 		Elements: make(map[string]ResolvedElement),
 		PkgToID:  make(map[string]string),
 	}
 
+	internal_cnt := 0
+	external_cnt := 0
+
 	for pkgPath, analysis := range analysisResult {
 		if analysis.IsMainModule {
 			aggrID := buildInternalElement(pkgPath, analysis, res.Elements, cfg)
 			res.PkgToID[pkgPath] = aggrID
+			internal_cnt++
 		}
 
 		for _, dep := range analysis.Dependencies {
 			if meta, ok := findDependency(dep.ImportPath); ok {
 				id := buildExternalElement(dep.ImportPath, meta, res.Elements)
 				res.PkgToID[dep.ImportPath] = id
+				external_cnt++
 			}
 		}
 	}
 
+	logger.Log.Info("identified elements", "internal", internal_cnt, "external", external_cnt)
 	return res
 }
 
