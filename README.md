@@ -62,7 +62,6 @@ systems/containers rather than opaque packages.
 - `internal/writer` — writes generated DSL to disk.
 - `internal/logger` — shared structured logger.
 - `configs/` — example/default configuration and dependency registry.
-- `examples/go-rest-api` — sample Go project used to try GoRe against.
 
 ## Status
 
